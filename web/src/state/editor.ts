@@ -1,0 +1,136 @@
+import { create } from 'zustand';
+import { commit, historyOf, redo, undo, type History, type Project, type Range, type StepKey } from '@bmv/shared';
+import { api } from '../api';
+import { reflowCaptions } from '../lib/captionLines';
+import { player } from '../player/player';
+import { showToast } from './toast';
+
+/** A run of words in the script, by position in `transcript.words`. `focus` is where the keyboard is. */
+export interface WordSel { anchor: number; focus: number }
+export type SaveState = 'saved' | 'saving' | 'retry';
+
+interface EditorState {
+  id: string | null;
+  phase: 'loading' | 'ready' | 'getting-ready' | 'missing';
+  history: History | null;
+  /** The copy the server is known to hold. Anything else in `history.present` still has to be saved. */
+  saved: Project | null;
+  save: SaveState;
+  sel: WordSel | null;
+  /** A stretch chosen on the timeline. */
+  stretch: Range | null;
+  zoom: number;
+  snap: boolean;
+  openTakes: Record<string, boolean>;
+}
+
+const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {} };
+
+export const useEditor = create<EditorState>(() => blank);
+
+export const unsavedKey = (id: string) => `bmv:unsaved:${id}`;
+
+/** Parts of the document the server writes (import, export). They always come from the newest server copy. */
+function withServerParts(doc: Project, server: Project): Project {
+  return { ...doc, media: server.media, export: { ...doc.export, file: server.export.file, renderedAt: server.export.renderedAt }, status: server.status };
+}
+
+function unsavedCopy(id: string): Project | null {
+  try {
+    const raw = localStorage.getItem(unsavedKey(id));
+    return raw ? (JSON.parse(raw) as Project) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function openProject(id: string): Promise<void> {
+  if (useEditor.getState().id === id && useEditor.getState().phase !== 'missing') return;
+  player.reset();
+  useEditor.setState({ ...blank, id });
+  let server: Project;
+  try {
+    server = await api.getProject(id);
+  } catch {
+    if (useEditor.getState().id === id) useEditor.setState({ phase: 'missing' });
+    return;
+  }
+  if (useEditor.getState().id !== id) return;
+  if (!server.media || server.status === 'importing') {
+    useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server });
+    return;
+  }
+  const local = unsavedCopy(id);
+  const present = local && local.updatedAt > server.updatedAt ? withServerParts(local, server) : server;
+  useEditor.setState({ phase: 'ready', history: historyOf(present), saved: server });
+}
+
+/** The video finished importing while its page was open. */
+export async function reopenProject(id: string): Promise<void> {
+  useEditor.setState({ id: null });
+  await openProject(id);
+}
+
+export function closeProject(): void {
+  useEditor.setState(blank);
+}
+
+/**
+ * Every edit comes through here: one new document, one step of history, one Undo toast.
+ * Caption lines follow the cuts, so they are laid out again in the same step.
+ */
+export function apply(change: (p: Project) => Project, say?: string, step?: StepKey): boolean {
+  const { history } = useEditor.getState();
+  if (!history) return false;
+  let next = change(history.present);
+  if (next === history.present) return false;
+  if (next.cuts !== history.present.cuts) next = reflowCaptions(next);
+  if (step) next = markChanged(next, step);
+  useEditor.setState({ history: commit(history, next), sel: null, stretch: null });
+  if (say) showToast(say, { label: 'Undo', run: undoEdit });
+  return true;
+}
+
+function markChanged(p: Project, key: StepKey): Project {
+  return { ...p, steps: p.steps.map(s => (s.key === key ? { ...s, status: 'changed' as const } : s)) };
+}
+
+/** After undo or redo the document is an older object; it still needs the server's parts and a fresh save time. */
+function travel(move: (h: History) => History): void {
+  const { history } = useEditor.getState();
+  if (!history) return;
+  const moved = move(history);
+  if (moved === history) return;
+  const present = { ...withServerParts(moved.present, history.present), updatedAt: new Date().toISOString() };
+  useEditor.setState({ history: { ...moved, present }, sel: null, stretch: null });
+}
+
+export const undoEdit = () => travel(undo);
+export const redoEdit = () => travel(redo);
+
+/**
+ * The server changed its parts of the document (an export finished). No history step: it is not the user's edit.
+ * `always` is for a refused save: even with nothing new to take, the document needs a fresh save time.
+ */
+export function adoptServer(server: Project, always = false): void {
+  const { history, id } = useEditor.getState();
+  if (!history || id !== server.id) return;
+  const mine = history.present;
+  const same = mine.export.file === server.export.file && mine.export.renderedAt === server.export.renderedAt && mine.status === server.status;
+  if (same && !always) return;
+  const present = { ...withServerParts(history.present, server), updatedAt: new Date().toISOString() };
+  useEditor.setState({ history: { ...history, present } });
+}
+
+export const setSel = (sel: WordSel | null) => useEditor.setState({ sel, stretch: null });
+export const setStretch = (stretch: Range | null) => useEditor.setState({ stretch, sel: null });
+export const setZoom = (zoom: number) => useEditor.setState({ zoom });
+export const toggleSnap = () => useEditor.setState(s => ({ snap: !s.snap }));
+export const toggleTakes = (groupId: string) => useEditor.setState(s => ({ openTakes: { ...s.openTakes, [groupId]: !s.openTakes[groupId] } }));
+
+/** The open project. Only call inside the editor, which renders once a project is ready. */
+export function useProject(): Project {
+  const p = useEditor(s => s.history?.present);
+  if (!p) throw new Error('No project is open');
+  return p;
+}

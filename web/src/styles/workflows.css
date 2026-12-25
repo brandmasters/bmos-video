@@ -1,0 +1,28 @@
+/* ---------- workflow builder ---------- */
+.ve-wfpage{display:grid;grid-template-columns:216px 1fr;gap:24px;max-width:1392px;margin:0 auto;padding:28px 24px 40px}
+.ve-wfside h3{font-size:12.5px;font-weight:600;color:var(--ink-2);margin:6px 0 8px 10px}
+.ve-wfside button.ve-wfi{display:block;width:100%;padding:9px 10px;border-radius:10px;font-weight:600;transition:background .15s var(--ease)}
+.ve-wfi small{display:block;font-weight:400;font-size:12.5px;color:var(--ink-2)}
+.ve-wfi:hover{background:var(--well)}
+.ve-wfi[aria-current=true]{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.ve-t1{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.ve-wfhead{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
+.ve-wfgrid{display:grid;grid-template-columns:1fr 380px;gap:16px;margin-top:16px;align-items:start}
+.ve-panel{padding:22px 24px 24px}
+.ve-panel h2{font-size:24px;font-weight:700;letter-spacing:-.028em}
+.ve-panel .ve-sec{margin-top:20px}
+.ve-recipe{padding:18px 20px}
+.ve-recipe h3{font-size:14px;font-weight:600;margin-bottom:8px}
+.ve-recipe button{display:flex;gap:10px;width:100%;padding:7px 8px;margin:0 -8px;border-radius:8px;line-height:1.4;width:calc(100% + 16px)}
+.ve-recipe button:hover{background:var(--well)}
+.ve-recipe button[aria-current=true]{background:var(--well)}
+.ve-recipe button i{font-style:normal;font-weight:600;color:var(--ink-3);width:16px;flex:none;font-variant-numeric:tabular-nums}
+.ve-recipe button.is-off span{color:var(--ink-3);text-decoration:line-through}
+@media(max-height:820px){.ve-bh{padding-top:14px;padding-bottom:10px}.ve-wrap{padding-top:24px}.ve-h2{margin-top:24px}.ve-drop{min-height:236px}}
+
+/* ---------- added for the real app ---------- */
+.ve-wfread{max-width:620px}
+.ve-recipe--read li{display:flex;gap:10px;padding:7px 0;line-height:1.4}
+.ve-recipe--read li i{font-style:normal;font-weight:600;color:var(--ink-3);width:18px;flex:none;font-variant-numeric:tabular-nums}
+.ve-recipe--read li b{font-weight:600}
+.ve-recipe--read li.is-off span{color:var(--ink-3)}

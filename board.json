@@ -11,79 +11,79 @@
       "id": "1.2",
       "stage": 1,
       "name": "Server: upload, light copy, waveform, thumbnails",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.3",
       "stage": 1,
       "name": "Speech to text on this Mac, with word timings",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.4",
       "stage": 1,
       "name": "Find fillers, silences and retakes",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.5",
       "stage": 1,
       "name": "App shell and Home: drop a video, your videos",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.6",
       "stage": 1,
       "name": "Editor frame: step rail, video, bench, timeline",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.7",
       "stage": 1,
       "name": "Player: plays the cut video, playhead and words in step",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.8",
       "stage": 1,
       "name": "Script editing: select, cut, put back, undo and redo",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.9",
       "stage": 1,
       "name": "One click: remove fillers, shorten silences, keep best takes",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.10",
       "stage": 1,
       "name": "Timeline by hand: zoom, split, trim, snap",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.11",
       "stage": 1,
       "name": "Captions: three styles on the video",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.12",
       "stage": 1,
       "name": "Export: the finished video file, cuts and captions included",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.13",
       "stage": 1,
       "name": "Saving: autosave, reopen, delete",
-      "state": "building"
+      "state": "built"
     },
     {
       "id": "1.14",
       "stage": 1,
       "name": "Stage 1 test: one video from upload to finished file",
-      "state": "todo"
+      "state": "building"
     },
     {
       "id": "2.1",

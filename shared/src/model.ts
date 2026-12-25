@@ -221,6 +221,8 @@ export interface Project {
   media: Media | null;
   transcript: Transcript | null;
   cuts: Cut[];
+  /** Places where the user split the video on the timeline (source time). A split removes nothing; it only divides a kept stretch so one part can be selected, cut or trimmed. */
+  splits?: number[];
   takeGroups: TakeGroup[];
   voice: { clean: boolean };
   look: Look;

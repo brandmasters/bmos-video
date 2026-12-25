@@ -1,27 +1,27 @@
 # Progress
 
-**Build: 11% done, 89% pending**
+**Build: 27% done, 73% pending**
 
-Updated 25 Dec 2026, 1:50 pm India time.
+Updated 25 Dec 2026, 2:34 pm India time.
 
-## Stage 1: the editor core (24%)
+## Stage 1: the editor core (60%)
 
 | Card | State |
 |---|---|
 | 1.1 Foundations: the project document and editing rules | Checked |
-| 1.2 Server: upload, light copy, waveform, thumbnails | Being built |
-| 1.3 Speech to text on this Mac, with word timings | Being built |
-| 1.4 Find fillers, silences and retakes | Being built |
-| 1.5 App shell and Home: drop a video, your videos | Being built |
-| 1.6 Editor frame: step rail, video, bench, timeline | Being built |
-| 1.7 Player: plays the cut video, playhead and words in step | Being built |
-| 1.8 Script editing: select, cut, put back, undo and redo | Being built |
-| 1.9 One click: remove fillers, shorten silences, keep best takes | Being built |
-| 1.10 Timeline by hand: zoom, split, trim, snap | Being built |
-| 1.11 Captions: three styles on the video | Being built |
-| 1.12 Export: the finished video file, cuts and captions included | Being built |
-| 1.13 Saving: autosave, reopen, delete | Being built |
-| 1.14 Stage 1 test: one video from upload to finished file | Not started |
+| 1.2 Server: upload, light copy, waveform, thumbnails | Built, to be checked |
+| 1.3 Speech to text on this Mac, with word timings | Built, to be checked |
+| 1.4 Find fillers, silences and retakes | Built, to be checked |
+| 1.5 App shell and Home: drop a video, your videos | Built, to be checked |
+| 1.6 Editor frame: step rail, video, bench, timeline | Built, to be checked |
+| 1.7 Player: plays the cut video, playhead and words in step | Built, to be checked |
+| 1.8 Script editing: select, cut, put back, undo and redo | Built, to be checked |
+| 1.9 One click: remove fillers, shorten silences, keep best takes | Built, to be checked |
+| 1.10 Timeline by hand: zoom, split, trim, snap | Built, to be checked |
+| 1.11 Captions: three styles on the video | Built, to be checked |
+| 1.12 Export: the finished video file, cuts and captions included | Built, to be checked |
+| 1.13 Saving: autosave, reopen, delete | Built, to be checked |
+| 1.14 Stage 1 test: one video from upload to finished file | Being built |
 
 ## Stage 2: the hands-on feel (0%)
 

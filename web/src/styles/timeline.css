@@ -1,0 +1,62 @@
+/* ---------- timeline ---------- */
+.ve-tl{flex:none;border-top:1px solid var(--line);background:var(--canvas);display:flex;flex-direction:column;user-select:none}
+.ve-tlbar{height:42px;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--line);flex:none}
+.ve-tlbar hr{width:1px;height:18px;border:0;background:var(--line);margin:0 6px}
+.ve-tlbar label{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.ve-tlbody{display:grid;grid-template-columns:128px 1fr}
+.ve-tlnames{padding-top:22px;border-right:1px solid var(--line)}
+.ve-tlnames div{display:flex;align-items:center;gap:8px;padding-left:14px;font-size:12.5px;font-weight:600;color:var(--ink-2);white-space:nowrap}
+.ve-tlnames i{width:8px;height:8px;border-radius:3px;flex:none}
+.ve-tlscroll{overflow-x:auto;overflow-y:hidden;padding:0 12px 6px 8px}
+.ve-tlin{position:relative;width:calc(100%*var(--zoom,1))}
+.ve-ruler{height:22px;position:relative;cursor:pointer}
+.ve-ruler span{position:absolute;top:4px;font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums;padding-left:5px;border-left:1px solid var(--line-3);height:14px;line-height:13px}
+.ve-tr{position:relative;border-radius:6px;background:var(--well);margin-bottom:4px}
+.ve-h40{height:40px}.ve-h26{height:26px}.ve-h44{height:44px}.ve-h28{height:28px}.ve-h22{height:22px}
+.ve-tlnames .ve-h40,.ve-tlnames .ve-h26,.ve-tlnames .ve-h44,.ve-tlnames .ve-h28,.ve-tlnames .ve-h22{margin-bottom:4px}
+.ve-clip{position:absolute;top:0;bottom:0;border-radius:6px;font-size:11.5px;font-weight:600;color:var(--ink);white-space:nowrap;display:flex;align-items:center;padding:0 7px;overflow:hidden;border:1px solid transparent}
+.ve-clip--v{background:var(--blue-soft);border-color:var(--blue-line)}
+.ve-clip--x{background:var(--red-bg);border:1px dashed #F1B5B5;border-radius:3px;padding:0;color:var(--red-ink);justify-content:center;font-size:11px}
+.ve-clip--c{background:var(--pink-soft);border-color:var(--pink-line)}
+.ve-clip--c span{overflow:hidden;text-overflow:ellipsis}
+.ve-clip--g{background:var(--mint-soft);border-color:var(--mint-line);overflow:visible;padding:0;cursor:grab}
+.ve-clip--g span{position:absolute;left:calc(100% + 6px);font-weight:600;color:var(--ink-2)}
+.ve-clip--g.is-in{padding:0 7px}.ve-clip--g.is-in span{position:static;color:var(--ink)}
+.ve-clip--m{background:var(--gold-soft);border-color:var(--gold-line);padding:0 0 0 7px;gap:8px;cursor:grab}
+.ve-clip--s{background:var(--violet-soft);border-color:var(--violet-line);overflow:visible;padding:0;cursor:grab;width:14px!important}
+.ve-clip--s span{position:absolute;left:20px;color:var(--ink-2)}
+.ve-clip.is-drag{cursor:grabbing;border-color:var(--ink);z-index:3}
+.ve-clip[data-drag]:hover{border-color:var(--ink-2)}
+.ve-trim{position:absolute;right:-3px;top:2px;bottom:2px;width:6px;border-radius:3px;background:var(--mint-ink);cursor:ew-resize;opacity:0;transition:opacity .15s}
+.ve-clip:hover .ve-trim,.ve-clip.is-drag .ve-trim{opacity:1}
+.ve-bars{flex:1;height:100%;display:flex;align-items:center;gap:1px;min-width:0;padding-right:4px}
+.ve-bars i{flex:1;background:var(--gold);border-radius:1px;min-width:1px}
+.ve-selr{position:absolute;top:0;bottom:0;background:var(--violet-soft);border:1px solid var(--violet);border-radius:4px;pointer-events:none;z-index:2;opacity:.85}
+.ve-ph{position:absolute;top:0;bottom:0;width:15px;margin-left:-7px;z-index:5;cursor:ew-resize;touch-action:none}
+.ve-ph:before{content:"";position:absolute;left:6.5px;top:6px;bottom:0;width:2px;background:var(--ink);border-radius:1px}
+.ve-ph:after{content:"";position:absolute;left:1px;top:2px;width:13px;height:13px;background:var(--ink);border-radius:4px 4px 7px 7px}
+
+/* ---------- added for the real app ---------- */
+.ve-tlbar .ve-zoom{font-size:12.5px;font-weight:600;width:34px;text-align:center}
+.ve-ruler span{white-space:nowrap}
+.ve-tr--v{background:var(--well)}
+.ve-film{position:absolute;top:0;pointer-events:none;border-radius:6px}
+.ve-piece{background:none;padding:0;cursor:pointer;touch-action:none}
+.ve-piece:hover{border-color:var(--blue)}
+.ve-edge{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;touch-action:none}
+.ve-edge--l{left:-1px}.ve-edge--r{right:-1px}
+.ve-edge:after{content:"";position:absolute;top:3px;bottom:3px;width:4px;border-radius:2px;background:var(--ink);opacity:0;transition:opacity .15s var(--ease)}
+.ve-edge--l:after{left:1px}.ve-edge--r:after{right:1px}
+.ve-piece:hover .ve-edge:after{opacity:.55}
+.ve-edge:hover:after{opacity:1!important}
+button.ve-clip--x{cursor:pointer;font-family:inherit;transition:background .15s var(--ease),border-color .15s var(--ease)}
+button.ve-clip--x:hover{background:#FCDCDC;border-color:var(--red)}
+button.ve-clip--x:focus-visible{border-radius:3px;z-index:3}
+.ve-ghost{position:absolute;top:0;bottom:0;background:var(--red-bg);border:1px dashed var(--red);border-radius:3px;opacity:.9;pointer-events:none;z-index:3}
+.ve-ghost--back{background:var(--blue-soft);border:1px solid var(--blue)}
+.ve-snapline{position:absolute;top:-22px;height:214px;width:0;border-left:1.5px solid var(--violet);pointer-events:none;z-index:6}
+.ve-tr-note{position:sticky;left:8px;display:inline-flex;align-items:center;height:100%;padding:0 4px;font-size:11.5px;color:var(--ink-3);white-space:nowrap}
+.ve-clip--c{pointer-events:none}
+.ve-ph{pointer-events:none}
+.ve-ph:after{pointer-events:auto}
+.ve-tr--c{overflow:hidden}
