@@ -16,7 +16,23 @@ export interface Probe {
 export type Hdr = 'hlg' | 'pq';
 
 /** What the server needs to know about a file beyond what goes in the document. */
-export interface Source { info: Probe; hdr: Hdr | null }
+export interface Source { info: Probe; hdr: Hdr | null; matrix: Matrix }
+
+/**
+ * How the file's stored values (one brightness and two colour-difference numbers) turn into red, green and blue.
+ * High-definition video uses BT.709, older and smaller video BT.601. Using the wrong one shifts every colour a little.
+ */
+export type Matrix = 'bt709' | 'bt601';
+
+/**
+ * The matrix a file uses: what it says, or, when it says nothing, what browsers assume (BT.709 from 720 lines up).
+ * The browser preview makes the same guess for the light copy, so the export and the preview agree.
+ */
+export function matrixOf(colorSpace: string | undefined, height: number): Matrix {
+  if (colorSpace === 'bt709') return 'bt709';
+  if (colorSpace === 'smpte170m' || colorSpace === 'bt470bg') return 'bt601';
+  return height >= 720 ? 'bt709' : 'bt601';
+}
 
 interface RawStream {
   codec_type?: string;
@@ -26,6 +42,7 @@ interface RawStream {
   r_frame_rate?: string;
   duration?: string;
   color_transfer?: string;
+  color_space?: string;
   tags?: { rotate?: string };
   side_data_list?: { rotation?: number }[];
   disposition?: { attached_pic?: number };
@@ -79,5 +96,6 @@ export async function probeSource(file: string): Promise<Source> {
     bytes: fs.statSync(file).size,
   };
   const hdr = video.color_transfer === 'arib-std-b67' ? 'hlg' : video.color_transfer === 'smpte2084' ? 'pq' : null;
-  return { info, hdr };
+  // A bright-range file is brought to ordinary BT.709 colour before anything else looks at it.
+  return { info, hdr, matrix: hdr ? 'bt709' : matrixOf(video.color_space, video.height) };
 }

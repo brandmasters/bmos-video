@@ -29,8 +29,11 @@ export function systemRoutes(app: FastifyInstance): void {
   app.get('/api/library', () => readLibrary());
 
   app.put<{ Body: Library }>('/api/library', req => {
-    const { workflows, looks } = req.body ?? {};
-    if (!Array.isArray(workflows) || !Array.isArray(looks)) throw new PlainError('A library needs a list of workflows and a list of looks.');
-    return writeLibrary({ workflows, looks });
+    const sent = req.body;
+    if (!sent || typeof sent !== 'object' || !Array.isArray(sent.workflows) || !Array.isArray(sent.looks)) throw new PlainError('A library needs a list of workflows and a list of looks.');
+    if (sent.brand !== undefined && (sent.brand === null || typeof sent.brand !== 'object' || Array.isArray(sent.brand))) throw new PlainError('The brand kit was not sent in a form this server knows.');
+    if (sent.brand?.logo !== undefined && !/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(String(sent.brand.logo))) throw new PlainError('The logo needs to be a PNG, JPEG, WebP or SVG picture.');
+    // The whole library is kept as sent: the brand kit, and any field a newer browser adds.
+    return writeLibrary(sent);
   });
 }

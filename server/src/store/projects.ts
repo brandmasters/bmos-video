@@ -78,7 +78,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 }
 
 /** Files a job makes while it works. Any still here after a restart belong to a job that was cut short. */
-const WORK_FILES = /^(audio\.wav|captions\.ass|export\.filter|export-\d+\.mp4)$/;
+const WORK_FILES = /^(audio\.wav|captions\.ass|export\.filter|look\.cube|gfx-\d+-[ab]\d{3}\.png|export-\d+\.mp4)$/;
 
 /**
  * After a restart no job is running. A video still marked as importing was cut short, so say so;

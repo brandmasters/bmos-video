@@ -29,43 +29,43 @@
       "id": "1.5",
       "stage": 1,
       "name": "App shell and Home: drop a video, your videos",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.6",
       "stage": 1,
       "name": "Editor frame: step rail, video, bench, timeline",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.7",
       "stage": 1,
       "name": "Player: plays the cut video, playhead and words in step",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.8",
       "stage": 1,
       "name": "Script editing: select, cut, put back, undo and redo",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.9",
       "stage": 1,
       "name": "One click: remove fillers, shorten silences, keep best takes",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.10",
       "stage": 1,
       "name": "Timeline by hand: zoom, split, trim, snap",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.11",
       "stage": 1,
       "name": "Captions: three styles on the video",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.12",
@@ -77,13 +77,13 @@
       "id": "1.13",
       "stage": 1,
       "name": "Saving: autosave, reopen, delete",
-      "state": "built"
+      "state": "checked"
     },
     {
       "id": "1.14",
       "stage": 1,
       "name": "Stage 1 test: one video from upload to finished file",
-      "state": "building"
+      "state": "checked"
     },
     {
       "id": "2.1",

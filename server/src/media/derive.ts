@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { hdrScaleOptions, sdrFilters } from './colour';
 import { ffmpeg } from './ffmpeg';
-import type { Hdr, Probe } from './probe';
+import type { Hdr, Matrix, Probe } from './probe';
 
 const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
 
@@ -18,8 +18,9 @@ export const FROM_ZERO = 'aresample=async=1:first_pts=0';
  * The light copy the browser plays: H.264 at 720p or smaller, stereo AAC, a keyframe every second, ready to stream.
  * Phone video filmed sideways is turned upright (ffmpeg does it from the file's own note), and bright-range (HDR)
  * or 10-bit pictures are brought to ordinary colour, which every browser can show.
+ * The copy also says which colour matrix its numbers use (`matrix`), so the browser does not have to guess.
  */
-export async function makeProxy(source: string, out: string, info: Probe, onProgress: Progress, hdr: Hdr | null = null): Promise<void> {
+export async function makeProxy(source: string, out: string, info: Probe, onProgress: Progress, hdr: Hdr | null = null, matrix: Matrix | null = null): Promise<void> {
   const h = even(Math.min(720, info.height));
   const w = even((info.width * h) / info.height);
   const gop = String(Math.max(1, Math.round(info.fps)));
@@ -29,6 +30,7 @@ export async function makeProxy(source: string, out: string, info: Probe, onProg
     '-i', source, '-map', '0:v:0', '-map', '0:a:0?',
     '-vf', picture, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
     '-g', gop, '-keyint_min', gop, '-sc_threshold', '0',
+    ...(matrix && !hdr ? ['-colorspace', matrix === 'bt709' ? 'bt709' : 'smpte170m'] : []),
     '-af', FROM_ZERO, '-c:a', 'aac', '-b:a', '128k', '-ac', '2', '-movflags', '+faststart', out,
   ], { onProgress, seconds: info.duration, cwd });
 }

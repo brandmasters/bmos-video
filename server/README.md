@@ -35,6 +35,9 @@ Copy `.env.example` at the repo root to `.env`. All optional.
 | `STT_LANGUAGE` | `en` | Only for models that know many languages |
 | `MODELS_DIR` | `MEDIA_DIR/models` | Where the speech model is kept |
 | `SARVAM_API_KEY`, `ELEVENLABS_API_KEY` | none | For the engines below |
+| `GRAPHICS_BROWSER` | found by itself | Full path of a Chrome or Chromium program, for drawing the graphics at export (see below) |
+| `EXPORT_ENCODER` | `libx264` | `videotoolbox` uses the Mac's hardware encoder: quicker, but a file more than twice the size |
+| `EXPORT_PRESET` | `medium` | libx264's speed setting (`fast`, `veryfast`): quicker, slightly less detail for the same file size |
 
 ## Speech engines (`src/engines/stt/`)
 
@@ -49,7 +52,7 @@ One small interface: a 16 kHz mono WAV file in, words with start and end times o
 
 ## ffmpeg
 
-`@ffmpeg-installer/ffmpeg` gives ffmpeg 4.4 for Apple silicon with everything the editor needs: libx264, AAC, libass (`subtitles`, `ass`), `lut3d`, `loudnorm`, `sidechaincompress`, `colortemperature`, `eq`, `curves`.
+`@ffmpeg-installer/ffmpeg` gives ffmpeg 4.4 for Apple silicon with everything the editor needs: libx264, `h264_videotoolbox`, AAC, libass (`subtitles`, `ass`), `lut3d`, `overlay`, `loudnorm`, `sidechaincompress`.
 
 ## What is where
 
@@ -62,8 +65,8 @@ src/media/                       ffmpeg runner, probe, light copy, waveform, pic
 scripts/                         real-footage.ts (one real video end to end), stt-debug.ts, snap-check.ts
 src/engines/stt/                 speech-to-text engines
 src/analysis/                    paragraphs, fillers (list in fillers.data.ts), pauses, retakes, word edges moved to quiet moments (snap.ts): pure functions
-src/export/                      kept frames, picture size, look (look.ts), captions (ass.ts), the filter graph (graph.ts)
-test/                            end-to-end: sample clip in, edited video out
+src/export/                      kept frames, picture size, look (look.ts), graphics (graphics.ts, browser.ts), captions (ass.ts), the filter graph (graph.ts)
+test/                            end-to-end: sample clip in, edited video out; awkward formats; the finished file against the preview (finish.test.ts)
 ```
 
 ## Real footage (checked 2026-12-25, `test/formats.test.ts`)
@@ -79,10 +82,23 @@ test/                            end-to-end: sample clip in, edited video out
 ## Export, in short
 
 One ffmpeg run. Kept stretches are moved onto whole frames, picture is cut by frame number and sound at the same instants, then joined, so picture and sound cannot drift (the test checks this frame by frame after forty cuts).
-Then size, look, captions, loudness, H.264 + AAC with `+faststart`. Graphics, voice clean-up and music have marked places in `graph.ts` and are not built yet.
+Then size, look, graphics, captions, loudness, H.264 + AAC with `+faststart`. Voice clean-up and music have marked places in `graph.ts` ("MUSIC SLOT") and are not built yet.
 
-Measured on this Mac with the 24-second 720p sample: import 6 seconds; export 3 seconds with captions; 10 seconds with "correct" and a look on.
-The colour filters are the slow part (they work in RGB); baking the look into one `lut3d` table is the known way to speed that up.
+**The look** is the preview's own formula. `shared/src/look.ts` writes it out as a colour table (`lookCube`, 65 points a side), and ffmpeg's `lut3d` applies it to full-range red, green and blue, after sizing and before graphics and captions.
+Strength, the fine-tune sliders and the "correct the footage" numbers are all inside the table. If the document asks for a correction that was never measured, the export measures it (five small frames of the light copy, the shared `measureCorrection`) and stores it on the project.
+`test/finish.test.ts` exports a clip of colour blocks with each built-in look and checks the file against `gradePixel`: within 3.4 levels of 255 at worst, 0.6 to 0.9 on average. What is left is the video format itself (colour kept at half sharpness and rounded, in the light copy and again in the finished file).
+A file that does not say which colour matrix it uses is read the way browsers read it (BT.709 from 720 lines up, BT.601 below); the light copy now says so in its own header.
+
+**Graphics** (intro card, name title, logo) are drawn by a headless browser from the very files the preview uses: `web/src/graphics/templates.tsx` and `.css`, and `web/public/kit/kit.css`.
+`graphics.ts` bundles the template module with esbuild, puts its HTML on a page the size of the finished video, and takes transparent pictures: one per frame of the 300 ms ease in and out (the CSS transition itself, held at each frame's moment), and one for the time in between. ffmpeg lays them over by frame number.
+A graphic on the very first frame is simply there; one whose end reaches the end of the video stays on the last frame; the intro covers the start without adding length. Drawing all three takes about a second.
+The browser comes from `playwright-core`. It is looked for in this order: `GRAPHICS_BROWSER`, Playwright's own Chromium (`npx playwright install chromium`), Google Chrome, Microsoft Edge. With none, the export stops and says so in plain words; exports without graphics need no browser.
+
+**Speed**, measured on this Mac (M2) with one minute of 1080p, while other work was running on it: no look 39 seconds; look, three graphics and word-by-word captions 46 seconds (1.3 times faster than the video plays).
+The first version of the exact look took 112 seconds for the look alone. The time went on turning the picture into red, green and blue and back: ffmpeg's "accurate" route does it on one processor core. Holding the picture as `bgr0` instead is 2.5 times quicker and as close to the preview (see `lookFilters` in `look.ts`).
+`EXPORT_ENCODER=videotoolbox` brought the same export to 33 seconds, with an 81 MB file in place of 35 MB at the same look to the eye; `EXPORT_PRESET=veryfast` to 37 seconds and 30 MB with a little less fine detail. Neither is the default.
+
+**Music files**: `POST /api/projects/:id/audio` keeps an uploaded mp3, wav, m4a, aac or ogg in the project folder as `music-<id>.<ext>` with its waveform beside it; `DELETE /api/projects/:id/audio/:name` removes both. The export does not mix them in yet.
 
 Captions are drawn by libass from a file the server writes (`ass.ts`), in the design's sizes and colours.
 The design's Inter file is one variable font, which libass can only draw at regular weight, so the two caption weights (600, 800) come from the same Inter release in `@fontsource/inter`, unpacked once into `MEDIA_DIR/fonts`. Latin letters only for now.

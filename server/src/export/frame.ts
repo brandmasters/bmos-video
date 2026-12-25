@@ -2,10 +2,11 @@ import type { ExportSettings, Media } from '@bmv/shared';
 import type { Range } from '@bmv/shared';
 
 const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
+const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 
 export interface Frame {
-  /** Middle part of the source picture to keep, when the shape changes. */
-  crop: { width: number; height: number } | null;
+  /** The part of the source picture to keep, when the shape changes. Without `x` and `y` it is the middle. */
+  crop: { width: number; height: number; x?: number; y?: number } | null;
   width: number;
   height: number;
 }
@@ -19,6 +20,12 @@ export function frameOf(media: Media, settings: ExportSettings): Frame {
   if (shape && Math.abs(w / h - shape) > 0.01) {
     if (w / h > shape) w = h * shape; else h = w / shape;
     crop = { width: even(w), height: even(h) };
+    // Where the person framed the picture (`cropX`, `cropY`; the same rule as `cropPosition` in shared). The middle needs no numbers.
+    const at = settings.followFace ? { x: 0.5, y: 0.5 } : { x: clamp01(settings.cropX ?? 0.5), y: clamp01(settings.cropY ?? 0.5) };
+    if (at.x !== 0.5 || at.y !== 0.5) {
+      crop.x = Math.floor(((media.width - crop.width) * at.x) / 2) * 2;
+      crop.y = Math.floor(((media.height - crop.height) * at.y) / 2) * 2;
+    }
   }
   const scale = Math.min(1, settings.height / Math.min(w, h));
   return { crop, width: even(w * scale), height: even(h * scale) };

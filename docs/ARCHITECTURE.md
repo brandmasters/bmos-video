@@ -29,8 +29,8 @@ scripts/  Progress and helper scripts.
 ## Storage
 
 - `MEDIA_DIR/projects/<id>/project.json` — the document (written atomically: temp file, then rename).
-- `MEDIA_DIR/projects/<id>/source.<ext>`, `proxy.mp4`, `waveform.json`, `thumbs.jpg`, `audio.wav` (16 kHz mono, for speech-to-text; deleted after), `export-<n>.mp4`.
-- `MEDIA_DIR/library.json` — workflows and saved looks.
+- `MEDIA_DIR/projects/<id>/source.<ext>`, `proxy.mp4`, `waveform.json`, `thumbs.jpg`, `audio.wav` (16 kHz mono, for speech-to-text; deleted after), `export-<n>.mp4`, `music-<id>.<ext>` + `music-<id>.<ext>.waveform.json` (uploaded music).
+- `MEDIA_DIR/library.json` — workflows, saved looks and the brand kit.
 - No database in stage 1. One folder per project keeps it easy to back up, move to a drive, or delete.
 
 ## API (JSON unless noted)
@@ -42,13 +42,15 @@ scripts/  Progress and helper scripts.
 | `POST /api/projects` (multipart: `file`, optional `title`, `workflowId`) | Stores the upload (streamed to disk, any size), creates the project, starts the import job. Returns `{ project, job }` |
 | `POST /api/projects/sample` | Creates a project from the built-in spoken sample clip (for tests and first run) |
 | `GET /api/projects/:id` | The `Project` |
-| `PUT /api/projects/:id` | Saves the `Project` (the client is the editor; last write wins; `updatedAt` checked to refuse an older copy with 409) |
+| `PUT /api/projects/:id` | Saves the `Project` (the client is the editor; last write wins; `updatedAt` checked to refuse an older copy with 409). Everything sent is kept, including fields the server does not know; only `media` and the last export's file stay the server's own |
 | `DELETE /api/projects/:id` | Deletes the project and its files |
 | `POST /api/projects/:id/transcribe` | Starts speech-to-text again. Returns `{ job }` |
-| `POST /api/projects/:id/export` | Renders the finished video with ffmpeg from the document. Returns `{ job }` |
+| `POST /api/projects/:id/export` | Renders the finished video with ffmpeg from the document. Returns `{ job }`. When `look.correct` is on and `look.correction` is missing, the server measures it and stores it on the project |
 | `GET /api/jobs/:id` | The `Job` |
 | `GET /api/events` (Server-Sent Events) | Job and project updates: `event: job` / `event: project`, data = JSON |
-| `GET /api/library` · `PUT /api/library` | `{ workflows, looks }` |
+| `POST /api/projects/:id/audio` (multipart: `file`; mp3, wav, m4a, aac or ogg) | Stores a music file in the project's folder (streamed to disk) and draws its sound. Returns `{ file, name, duration, waveform }`: `file` and `waveform` are paths under `/media`, the waveform JSON has the same shape as the video's. The document is not changed: the browser adds the clip to `project.audio` itself |
+| `DELETE /api/projects/:id/audio/:name` | Deletes that music file and its waveform (`name` is the last part of `file`). Returns `{ ok }` |
+| `GET /api/library` · `PUT /api/library` | `{ workflows, looks, brand? }`. `brand` is the brand kit (`Brand` in shared: the logo as a data URL, a name, a colour). Fields the server does not know are kept as sent |
 | `GET /media/...` | Files from `MEDIA_DIR`, with HTTP Range support (the video element needs it) |
 
 Import job, in order: probe (ffprobe) → proxy (H.264 720p, AAC, keyframe every 1 s so seeking is quick, `+faststart`) → waveform (peaks, 50 per second) → thumbnails sprite → audio.wav → speech-to-text → silences from word gaps → fillers marked → retakes found → captions lines made → project status `needs-you` (or the workflow carries on, stage 3).
@@ -62,7 +64,15 @@ Import job, in order: probe (ffprobe) → proxy (H.264 720p, AAC, keyframe every
 
 ## Export (server)
 
-One ffmpeg run built from the document: `trim`/`atrim` + `concat` for the kept ranges → look (`eq`, `colortemperature`, `curves`, or `lut3d`) → graphics (`overlay` of PNGs rendered from the same HTML/CSS templates) → captions (ASS file through `subtitles`/libass) → audio mix (`sidechaincompress` for ducking, `loudnorm`) → H.264 + AAC MP4. Progress comes from ffmpeg's `-progress` output.
+One ffmpeg run built from the document, in this order:
+
+1. `trim`/`atrim` + `concat` for the kept ranges.
+2. Size, and bright-range (HDR) to ordinary colour.
+3. The look: `lookCube(resolveLook(project.look, library.looks))` from `shared/src/look.ts` written to a `.cube` file and applied by `lut3d` on full-range red, green and blue. It is the same formula the preview's shader runs, so the two cannot differ by more than the video format's own rounding.
+4. Graphics: a headless browser draws each one from the preview's own files (`web/src/graphics/templates.tsx` and `.css`, `web/public/kit/kit.css`) on a page the size of the finished video, as transparent PNGs, one per frame of the 300 ms ease in and out (the CSS transition itself, held at each frame). ffmpeg lays them over with `overlay` at the graphic's output time.
+5. Captions (ASS file through `subtitles`/libass), on top of everything.
+6. Audio: `loudnorm`. Music and sound effects are not mixed in yet; their place is marked "MUSIC SLOT" in `server/src/export/graph.ts`, and the numbers will come from `shared/src/audio.ts`.
+7. H.264 + AAC MP4. Progress comes from ffmpeg's `-progress` output.
 
 ## Testing
 

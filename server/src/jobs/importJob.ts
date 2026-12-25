@@ -23,12 +23,12 @@ async function run(id: string, sourceName: string, originalName: string, report:
   const file = (name: string) => path.join(dir, name);
 
   report(0.01, 'Reading the video');
-  const { info, hdr } = await probeSource(source);
+  const { info, hdr, matrix } = await probeSource(source);
 
 
   report(0.03, 'Making a light copy');
   await step('A light copy of this video could not be made. The file may be damaged.', () =>
-    makeProxy(source, file('proxy.mp4'), info, f => report(0.03 + f * 0.47), hdr));
+    makeProxy(source, file('proxy.mp4'), info, f => report(0.03 + f * 0.47), hdr, matrix));
 
   // Some files say they are longer than they are (seen: a second too long). The light copy holds what is really there,
   // and it is what the browser plays, so its length is the video's length.

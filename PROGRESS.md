@@ -1,10 +1,10 @@
 # Progress
 
-**Build: 39% done, 61% pending**
+**Build: 52% done, 48% pending**
 
-Updated 25 Dec 2026, 3:59 pm India time.
+Updated 26 Dec 2026, 12:47 am India time.
 
-## Stage 1: the editor core (66%)
+## Stage 1: the editor core (94%)
 
 | Card | State |
 |---|---|
@@ -12,16 +12,16 @@ Updated 25 Dec 2026, 3:59 pm India time.
 | 1.2 Server: upload, light copy, waveform, thumbnails | Checked |
 | 1.3 Speech to text on this Mac, with word timings | Built, to be checked |
 | 1.4 Find fillers, silences and retakes | Built, to be checked |
-| 1.5 App shell and Home: drop a video, your videos | Built, to be checked |
-| 1.6 Editor frame: step rail, video, bench, timeline | Built, to be checked |
-| 1.7 Player: plays the cut video, playhead and words in step | Built, to be checked |
-| 1.8 Script editing: select, cut, put back, undo and redo | Built, to be checked |
-| 1.9 One click: remove fillers, shorten silences, keep best takes | Built, to be checked |
-| 1.10 Timeline by hand: zoom, split, trim, snap | Built, to be checked |
-| 1.11 Captions: three styles on the video | Built, to be checked |
+| 1.5 App shell and Home: drop a video, your videos | Checked |
+| 1.6 Editor frame: step rail, video, bench, timeline | Checked |
+| 1.7 Player: plays the cut video, playhead and words in step | Checked |
+| 1.8 Script editing: select, cut, put back, undo and redo | Checked |
+| 1.9 One click: remove fillers, shorten silences, keep best takes | Checked |
+| 1.10 Timeline by hand: zoom, split, trim, snap | Checked |
+| 1.11 Captions: three styles on the video | Checked |
 | 1.12 Export: the finished video file, cuts and captions included | Checked |
-| 1.13 Saving: autosave, reopen, delete | Built, to be checked |
-| 1.14 Stage 1 test: one video from upload to finished file | Being built |
+| 1.13 Saving: autosave, reopen, delete | Checked |
+| 1.14 Stage 1 test: one video from upload to finished file | Checked |
 
 ## Stage 2: the hands-on feel (20%)
 
