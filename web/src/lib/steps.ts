@@ -62,6 +62,8 @@ function view(p: Project, key: StepKey, exportJob: Job | undefined, looks: Saved
     case 'approval': {
       const first = p.approval.approver.trim().split(/\s+/)[0];
       if (p.approval.state === 'approved') return { state: 'done', summary: 'Approved', off: false, meaning: 'approved' };
+      // Meant for Slack or email, but it did not get there: the link still has to be passed on by hand.
+      if (p.approval.state === 'sent' && (p.approval.via ?? 'editor') !== 'editor' && !p.approval.delivery?.sent) return { state: 'needs', summary: 'Pass the link on', off: false, meaning: 'not sent anywhere yet' };
       if (p.approval.state === 'sent') return { state: 'work', summary: first ? `Sent to ${first}` : 'Sent', off: false, meaning: 'waiting for a yes' };
       if (p.approval.state === 'changes-asked') return { state: 'needs', summary: 'Changes asked', off: false };
       return { state: 'needs', summary: 'Needs you', off: false };

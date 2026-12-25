@@ -23,27 +23,32 @@ function schedule(ms: number): void {
 
 async function flush(): Promise<void> {
   if (busy) { schedule(QUIET_MS); return; }
-  const { history, saved, phase } = useEditor.getState();
+  const { history, saved, phase, base } = useEditor.getState();
   const doc = history?.present;
   if (!doc || phase !== 'ready' || doc === saved) return;
   busy = true;
+  useEditor.setState({ sending: doc });
   try {
-    await api.saveProject(doc);
+    await api.saveProject(doc, base ?? undefined);
     const now = useEditor.getState();
     if (now.id !== doc.id) return;
+    // The server now holds this copy, under this save time (unless it has already told us of a newer one).
+    const marks = now.base === base ? { base: doc.updatedAt, serverCopy: doc } : {};
     if (now.history?.present === doc) {
       localStorage.removeItem(unsavedKey(doc.id));
-      useEditor.setState({ saved: doc, save: 'saved' });
+      useEditor.setState({ saved: doc, save: 'saved', ...marks });
     } else {
-      useEditor.setState({ saved: doc });
+      useEditor.setState({ saved: doc, ...marks });
       schedule(QUIET_MS);
     }
   } catch (err) {
     if (useEditor.getState().id !== doc.id) return;
     if (err instanceof ConflictError) {
-      // The server's copy is newer (it finished a job). Take its parts, keep every edit, and save again.
+      // The server's copy has moved on. If it only finished a job, its parts are taken, every edit is kept and the save
+      // runs again. If the video was edited in another window, that copy is shown and the person is told (`adoptServer`).
       try {
         adoptServer(await api.getProject(doc.id), true);
+        if (useEditor.getState().history?.present !== useEditor.getState().saved) schedule(QUIET_MS);
         return;
       } catch {
         // Could not read the server's copy either; the retry below tries again.
@@ -53,6 +58,7 @@ async function flush(): Promise<void> {
     schedule(RETRY_MS);
   } finally {
     busy = false;
+    if (useEditor.getState().sending === doc) useEditor.setState({ sending: null });
   }
 }
 
@@ -66,4 +72,21 @@ export function startAutosave(): void {
     if (state.save !== 'saving') useEditor.setState({ save: 'saving' });
     schedule(QUIET_MS);
   });
+}
+
+/**
+ * Saves what is waiting right now and resolves when the server has it (or after a few tries, when it cannot be reached).
+ * Called before anything the server does with its own copy of the video: making the file, sending it for a yes,
+ * making a version. Without it the server would work from the copy of a second ago.
+ */
+export async function saveNow(): Promise<boolean> {
+  for (let tries = 0; tries < 20; tries++) {
+    const { history, saved, phase } = useEditor.getState();
+    if (!history || phase !== 'ready' || history.present === saved) return true;
+    if (busy) { await new Promise(r => setTimeout(r, 100)); continue; }
+    clearTimeout(timer);
+    await flush();
+    if (useEditor.getState().save === 'retry') return false;
+  }
+  return useEditor.getState().history?.present === useEditor.getState().saved;
 }

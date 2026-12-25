@@ -61,31 +61,34 @@ const looksNow = async (): Promise<SavedLook[]> => (await readLibrary()).looks ?
 
 /**
  * Sends the video for a yes: a new token, the request marked `sent`, and the message delivered when the place it goes
- * to is connected. When it is not, nothing is sent anywhere and `delivery` says so: the editor shows the link to pass on.
+ * to is connected. When it is not, nothing is sent anywhere and `approval.delivery` on the document says so, with the
+ * plain reason and the link: the editor shows them for the person to pass on.
  */
-export async function sendForApproval(id: string, body: { approver?: unknown; via?: unknown }, now: Date = new Date()): Promise<{ project: Project; delivery: Delivery; link: string }> {
+export async function sendForApproval(id: string, body: { approver?: unknown; via?: unknown }, now: Date = new Date()): Promise<Project> {
   const via = body.via === 'slack' || body.via === 'email' ? body.via : 'editor';
   const approver = typeof body.approver === 'string' ? body.approver.trim().slice(0, 120) : '';
   const before = await readProject(id);
   const file = finishedFile(before);
   if (!file || !(await fs.stat(absolute(file)).catch(() => null))) throw new PlainError('There is no finished video to send yet. Export it first.');
   const token = newToken(), at = now.toISOString();
+  const link = approvalLink(id, token);
   const project = await updateProject(id, p => setStep({
     ...p, status: 'needs-you',
-    approval: { approver, via, state: 'sent', token, sentAt: at, at },
+    approval: { approver, via, state: 'sent', token, sentAt: at, at, delivery: { sent: false, via, link } },
   }, 'approval', 'working', 'Sent'));
-  const link = approvalLink(id, token);
-  let delivery: Delivery = { sent: false, via: 'editor' };
-  if (via !== 'editor') {
-    const outside = /^https:\/\//.test(publicUrl());
-    delivery = await notifierFor(via).sendApproval({
-      message: approvalMessage(project, now), link, projectId: id, token,
-      done: whatWasDone(project, { looks: await looksNow() }).map(line => line.text),
-      // Slack loads the picture itself, so it is only offered when the editor can be reached from outside.
-      ...(outside && project.media ? { poster: `${publicUrl()}/media/${mediaPath(mediaHome(project), POSTER)}` } : {}),
-    });
-  }
-  return { project, delivery, link };
+  if (via === 'editor') return project;
+  const outside = /^https:\/\//.test(publicUrl());
+  const told: Delivery = await notifierFor(via).sendApproval({
+    message: approvalMessage(project, now), link, projectId: id, token,
+    done: whatWasDone(project, { looks: await looksNow() }).map(line => line.text),
+    // Slack loads the picture itself, so it is only offered when the editor can be reached from outside.
+    ...(outside && project.media ? { poster: `${publicUrl()}/media/${mediaPath(mediaHome(project), POSTER)}` } : {}),
+  });
+  // What became of the message is kept on the document, so every screen (and a reload) says the same true thing.
+  // `updatedAt` is left alone: this is the server's own part.
+  return updateProject(id, p => (p.approval.token === token
+    ? { ...p, approval: { ...p.approval, delivery: { sent: told.sent, via, link, ...(told.sent || !told.reason ? {} : { note: told.reason }) } } }
+    : p), { touch: false });
 }
 
 /** Takes the request, or the yes, back. Nothing that already went out is undone. */

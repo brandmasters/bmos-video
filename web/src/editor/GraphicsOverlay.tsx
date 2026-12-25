@@ -1,4 +1,4 @@
-import { graphicOn, projectDurations, sourceToOut, type Project, type StepKey } from '@bmv/shared';
+import { graphicEasesIn, graphicOn, projectDurations, sourceToOut, type Project, type StepKey } from '@bmv/shared';
 import { GraphicsFrame, GraphicView } from '../graphics/templates';
 import { useTime } from '../player/player';
 import { useEditor } from '../state/editor';
@@ -25,7 +25,7 @@ export function GraphicsOverlay({ project, step, shape }: { project: Project; st
     <GraphicsFrame shape={shape}>
       {graphics.map(g => (
         <GraphicView
-          key={g.id} graphic={g} brand={brand} on={on.has(g.id)} selected={editing && picked === g.id}
+          key={g.id} graphic={g} brand={brand} on={on.has(g.id)} instant={!graphicEasesIn(g, project.media?.fps ?? 30)} selected={editing && picked === g.id}
           // A click on the intro card would cover the whole video, so it can only be chosen on its own step.
           onPick={g.kind === 'intro' && !editing ? undefined : pick}
         />

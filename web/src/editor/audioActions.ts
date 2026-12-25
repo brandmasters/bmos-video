@@ -2,11 +2,12 @@ import {
   addSfx, clipEnd, clock, musicClip, newId, outToSource, placeAudio, projectDurations, removeAudio, setMusic, SFX, sfxWhereItFits, sourceToOut,
   trimAudioStart, updateAudio, wordIndexAt, removedWordIds, type AudioClip, type Project, type SfxId,
 } from '@bmv/shared';
-import { audioStore } from '../audio/audioStore';
-import { decode, remember } from '../audio/buffers';
+import { isMock, saidBy } from '../api';
+import { audioStore, isLocal } from '../audio/audioStore';
+import { bufferOf, decode, forget, remember } from '../audio/buffers';
 import { mixer } from '../audio/mixer';
 import { player } from '../player/player';
-import { apply, pickClip, undoEdit, useEditor } from '../state/editor';
+import { amend, apply, pickClip, undoEdit, useEditor } from '../state/editor';
 import { go } from '../state/router';
 import { showToast } from '../state/toast';
 
@@ -15,8 +16,11 @@ const present = (): Project | null => useEditor.getState().history?.present ?? n
 export const AUDIO_TYPES = '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/aac';
 const isAudioFile = (file: File): boolean => /\.(mp3|wav|m4a)$/i.test(file.name) || /^audio\/(mpeg|mp3|wav|x-wav|wave|mp4|x-m4a|aac)$/.test(file.type);
 
-/** Reads a picked file, keeps it, and returns what a clip needs to point at it. Null (with a plain reason shown) when it is not audio. */
-export async function keepTrack(file: File): Promise<{ name: string; file: string; duration: number } | null> {
+/**
+ * Reads a picked file, keeps it, and returns what a clip needs to point at it. Null (with a plain reason shown) when it
+ * is not audio. `projectId` is the video the track is for; null keeps it with the workflows.
+ */
+export async function keepTrack(file: File, projectId: string | null): Promise<{ name: string; file: string; duration: number } | null> {
   if (!isAudioFile(file)) { showToast('That is not an audio file we can use. Pick an MP3, WAV or M4A.'); return null; }
   let buffer: AudioBuffer;
   try {
@@ -26,26 +30,71 @@ export async function keepTrack(file: File): Promise<{ name: string; file: strin
     return null;
   }
   try {
-    const ref = await audioStore.put(newId('trk'), file, file.name);
-    remember(ref, buffer);
-    return { name: file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Your track', file: ref, duration: buffer.duration };
-  } catch {
-    showToast('The track could not be kept in this browser. Free some space, then try again.');
+    const kept = await audioStore.put(newId('trk'), file, projectId);
+    remember(kept.file, buffer);
+    return { name: file.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Your track', file: kept.file, duration: kept.duration ?? buffer.duration };
+  } catch (err) {
+    showToast(saidBy(err) ?? (isMock ? 'The track could not be kept in this browser. Free some space, then try again.' : 'The track did not reach the editor. Check that it is running, then try again.'));
     return null;
   }
 }
 
 /** "Use your own track": the picked file becomes the music. */
 export async function useOwnTrack(file: File | undefined): Promise<void> {
-  if (!file) return;
+  const id = present()?.id;
+  if (!file || !id) return;
   mixer.wake();
-  const track = await keepTrack(file);
+  const track = await keepTrack(file, id);
   if (!track) return;
-  if (apply(p => setMusic(p, track), `Music: ${track.name}`, 'music')) pickClip(musicClip(present()!)?.id ?? null);
+  // The video was closed, or another one opened, while the file was on its way.
+  if (present()?.id !== id) { void audioStore.delete(track.file); return; }
+  const before = musicClip(present()!)?.file;
+  if (apply(p => setMusic(p, track), `Music: ${track.name}`, 'music')) {
+    pickClip(musicClip(present()!)?.id ?? null);
+    if (before && before !== track.file) letGo(before);
+  }
+}
+
+/** Music files this window stopped using. They are deleted when the video is closed, if no Undo brought them back. */
+const dropped = new Set<string>();
+const letGo = (ref: string | undefined): void => { if (ref) dropped.add(ref); };
+
+/**
+ * The video is being closed (or the page is): every track that was removed or swapped and is no longer anywhere in the
+ * document is deleted. The server refuses while its saved copy still uses the file, so nothing in use can go.
+ */
+export function sweepDroppedTracks(keepalive = false): void {
+  const { history } = useEditor.getState();
+  const used = new Set((history?.present.audio ?? []).map(c => c.file).filter(Boolean));
+  for (const ref of dropped) {
+    if (used.has(ref)) continue;
+    void audioStore.delete(ref, { keepalive });
+    forget(ref);
+  }
+  dropped.clear();
+}
+
+/**
+ * A video made before music was uploaded holds its track in this browser only (`local:`), and the export leaves it out.
+ * When the browser still has the file it is uploaded now and the clip pointed at it. Not an edit: no history step.
+ */
+export async function moveLocalTracks(projectId: string): Promise<void> {
+  if (isMock) return;
+  for (const clip of present()?.audio ?? []) {
+    if (clip.kind !== 'music' || !clip.file || !isLocal(clip.file)) continue;
+    const moved = await audioStore.moveToServer(clip.file, projectId);
+    if (!moved || present()?.id !== projectId) continue;
+    const buffer = bufferOf(clip.file);
+    if (buffer) remember(moved.file, buffer);
+    amend(p => ({ ...p, audio: p.audio.map(c => (c.id === clip.id && c.file === clip.file ? { ...c, file: moved.file } : c)), updatedAt: new Date().toISOString() }));
+  }
 }
 
 export function removeClip(clip: AudioClip): void {
-  if (apply(p => removeAudio(p, clip.id), clip.kind === 'music' ? 'Music removed' : `${clip.name} removed`, 'music')) pickClip(null);
+  if (apply(p => removeAudio(p, clip.id), clip.kind === 'music' ? 'Music removed' : `${clip.name} removed`, 'music')) {
+    pickClip(null);
+    if (clip.kind === 'music') letGo(clip.file);
+  }
 }
 
 type Patch = Parameters<typeof updateAudio>[2];

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { Job, Media, Project } from '@bmv/shared';
+import type { Job, Media, Project, Workflow } from '@bmv/shared';
 import { mediaPath, projectDir } from '../config';
 import { PlainError } from '../errors';
 import { makeProxy, makeThumbs, makeWaveform } from '../media/derive';
@@ -7,7 +7,7 @@ import { probe, probeSource } from '../media/probe';
 import { POSTER, failed, readProject, updateProject, writeProject } from '../store/projects';
 import { listen } from './listen';
 import { readLibrary } from '../store/library';
-import { startWorkflow } from '../workflow/run';
+import { startWorkflow, stepsAtStart } from '../workflow/run';
 import { enqueue, type Report } from './queue';
 
 /** Runs one step; a failure that was not written for people gets these plain words instead. */
@@ -52,15 +52,15 @@ async function run(id: string, sourceName: string, originalName: string, report:
 
   // A video added with a workflow goes straight on to edit itself: the workflow takes its turn in the line of jobs.
   const workflow = await workflowOf(id);
-  await listen(id, media, (f, label) => report(0.6 + f * 0.4, label), workflow ? 'editing-itself' : 'needs-you');
+  await listen(id, media, (f, label) => report(0.6 + f * 0.4, label), workflow ? 'editing-itself' : 'needs-you', workflow ? stepsAtStart(workflow) : undefined);
   if (workflow) startWorkflow(id);
 }
 
-/** The id of the video's workflow when it is one the library still has. */
-async function workflowOf(id: string): Promise<string | null> {
+/** The video's workflow when it is one the library still has. */
+async function workflowOf(id: string): Promise<Workflow | null> {
   const { workflowId } = await readProject(id);
   if (!workflowId) return null;
-  return (await readLibrary()).workflows.some(w => w.id === workflowId) ? workflowId : null;
+  return (await readLibrary()).workflows.find(w => w.id === workflowId) ?? null;
 }
 
 const markFailed = (id: string) => async (message: string): Promise<void> => {

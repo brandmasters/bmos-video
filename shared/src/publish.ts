@@ -65,6 +65,18 @@ export function cropAxis(media: Pick<Media, 'width' | 'height'>, shape: Shape): 
   return src > ratio ? 'x' : 'y';
 }
 
+/** The nearest of the three shapes to the recording itself. Captions and graphics over the uncropped picture are laid out for it. */
+export const recordedShape = (media: Pick<Media, 'width' | 'height'> | null): Shape => exportShape({ media: media as Media | null, export: { aspect: 'source', height: 1080 } });
+
+/**
+ * Which way the picture can be moved for the project's own choice of shape. "As recorded" (`aspect: 'source'`) keeps
+ * the whole frame, so there is nothing to move, whatever the recording's proportions.
+ */
+export function framingAxis(p: Pick<Project, 'export' | 'media'>): 'x' | 'y' | null {
+  if (!p.media || p.export.aspect === 'source') return null;
+  return cropAxis(p.media, exportShape(p));
+}
+
 /** The finished file's size in pixels. `height` is the short side, as in "1080p": wide 1920x1080, tall 1080x1920, square 1080x1080. */
 export function exportSize(shape: Shape, height: number): { width: number; height: number } {
   const even = (n: number) => Math.round(n / 2) * 2;
@@ -315,12 +327,14 @@ const SERVER_STEPS: ReadonlySet<StepKey> = new Set<StepKey>(['export', 'approval
 
 export function withServerParts(doc: Project, server: Project): Project {
   const { file, renderedAt, files } = server.export;
-  const { state, token, sentAt, at, notes, note } = server.approval;
+  const { state, token, sentAt, at, notes, note, delivery } = server.approval;
   return {
     ...doc,
     media: server.media, status: server.status, parentId: server.parentId, channel: server.channel,
+    // "Correct the footage" is on and this copy was never measured: the server's measurement (made at export) is taken.
+    look: doc.look.correct && !doc.look.correction && server.look.correction ? { ...doc.look, correction: server.look.correction } : doc.look,
     export: { ...doc.export, file, renderedAt, files },
-    approval: { ...doc.approval, state, token, sentAt, at, notes, note },
+    approval: { ...doc.approval, state, token, sentAt, at, notes, note, delivery },
     schedule: { ...doc.schedule, state: server.schedule.state, at: server.schedule.at, posts: server.schedule.posts },
     steps: doc.steps.map(s => (SERVER_STEPS.has(s.key) ? server.steps.find(x => x.key === s.key) ?? s : s)),
   };
@@ -328,6 +342,22 @@ export function withServerParts(doc: Project, server: Project): Project {
 
 /** True when the two copies agree on every part the server writes. */
 export function sameServerParts(a: Project, b: Project): boolean {
-  const parts = (p: Project) => JSON.stringify([p.media?.id, p.status, p.parentId, p.channel, p.export.file, p.export.renderedAt, p.export.files, p.approval.state, p.approval.token, p.approval.sentAt, p.approval.at, p.approval.notes, p.approval.note, p.schedule.state, p.schedule.at, p.schedule.posts, p.steps.filter(x => SERVER_STEPS.has(x.key))]);
+  const parts = (p: Project) => JSON.stringify([p.look.correct ? p.look.correction ?? null : null, p.media?.id, p.status, p.parentId, p.channel, p.export.file, p.export.renderedAt, p.export.files, p.approval.state, p.approval.token, p.approval.sentAt, p.approval.at, p.approval.notes, p.approval.note, p.approval.delivery, p.schedule.state, p.schedule.at, p.schedule.posts, p.steps.filter(x => SERVER_STEPS.has(x.key))]);
   return parts(a) === parts(b);
+}
+
+/** Any value as text with its keys in order and nothing undefined, so two copies that say the same compare equal. */
+function canon(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map(canon).join(',')}]`;
+  const o = value as Record<string, unknown>;
+  return `{${Object.keys(o).filter(k => o[k] !== undefined).sort().map(k => `${JSON.stringify(k)}:${canon(o[k])}`).join(',')}}`;
+}
+
+/**
+ * True when two copies agree on everything a person edits (all but the server's parts and the save time).
+ * This is how the editor tells "the server finished something" from "someone changed this video in another window".
+ */
+export function sameUserParts(a: Project, b: Project): boolean {
+  return canon({ ...withServerParts(a, b), updatedAt: '' }) === canon({ ...b, updatedAt: '' });
 }

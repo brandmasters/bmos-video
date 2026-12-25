@@ -17,7 +17,8 @@ export const config = {
   /** Speech models and caption fonts are fetched or made once and kept here. Never in git. */
   modelsDir: path.resolve(REPO, process.env.MODELS_DIR ?? path.join(mediaDir, 'models')),
   fontsDir: path.join(mediaDir, 'fonts'),
-  webDist: path.join(REPO, 'web', 'dist'),
+  /** The built web app. WEB_DIST points somewhere else when a second server should serve its own build. */
+  webDist: path.resolve(REPO, process.env.WEB_DIST ?? path.join('web', 'dist')),
   sttEngine: process.env.STT_ENGINE ?? 'local',
   sttLocalModel: process.env.STT_LOCAL_MODEL ?? 'onnx-community/whisper-small.en_timestamped',
   sttLanguage: process.env.STT_LANGUAGE ?? 'en',
@@ -37,6 +38,9 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export const isSafeId = (id: string): boolean => SAFE_ID.test(id);
 
 export const projectsDir = (): string => path.join(config.mediaDir, 'projects');
+
+/** Music that belongs to a workflow, not to one video. */
+export const libraryDir = (): string => path.join(config.mediaDir, 'library');
 
 export const projectDir = (id: string): string => path.join(projectsDir(), id);
 

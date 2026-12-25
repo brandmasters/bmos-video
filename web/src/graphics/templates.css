@@ -5,6 +5,8 @@
 .ve-gfx[data-shape="9:16"]{--k:1.85}
 .ve-g{position:absolute;opacity:0;visibility:hidden;transition:opacity .3s var(--ease),transform .3s var(--ease),visibility 0s linear .3s}
 .ve-g[data-on=true]{opacity:1;visibility:visible;transform:none;transition:opacity .3s var(--ease),transform .3s var(--ease),visibility 0s}
+/* A graphic that is up on the very first frame is simply there (graphicEasesIn in shared); it still eases out. */
+.ve-g[data-instant][data-on=true]{transition:none}
 .ve-g[data-pick]{cursor:pointer}
 .ve-g[data-pick][data-on=true]{pointer-events:auto}
 .ve-g.is-sel[data-on=true]{outline:2px solid var(--violet);outline-offset:2px}

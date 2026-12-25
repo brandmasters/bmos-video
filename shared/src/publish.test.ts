@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  sameUserParts,
   approvalMessage, connectionFor, cropAxis, cropPosition, cropRect, draftPostText, emptyProject, exportCrop, exportShape, exportSize, exportSizeAllowed,
   firstReviewStep, keepBestTakes, nextSlot, noteLine, plannedTime, postPlan, postPlanWords, postText, removeFillers, runProgress, sameServerParts,
   scheduleChannels, scheduleFromChoice, setGraphicOn, shortenSilences, siblingsOf, whatWasDone, whenDay, whenLong, whenShort, withServerParts, cutWords, defaultSteps,
@@ -239,5 +240,29 @@ describe('who owns which part of the document', () => {
     expect(out.schedule).toMatchObject({ channel: 'YouTube', title: 'Typed', state: 'scheduled', at: 'when' });
     expect(sameServerParts(out, server)).toBe(true);
     expect(sameServerParts(mine, server)).toBe(false);
+  });
+});
+
+describe('sameUserParts', () => {
+  const base = (): Project => ({ ...emptyProject('p_same', 'One'), updatedAt: '2026-01-01T00:00:00.000Z' });
+
+  it('is true when only the server\'s parts and the save time differ', () => {
+    const mine = base();
+    const theirs: Project = { ...base(), updatedAt: '2026-01-02T00:00:00.000Z', status: 'scheduled', approval: { ...mine.approval, state: 'approved', token: 't', delivery: { sent: false, via: 'editor', link: 'x' } }, export: { ...mine.export, file: 'a.mp4', files: { '16:9': { file: 'a.mp4', renderedAt: 'now' } } } };
+    expect(sameUserParts(mine, theirs)).toBe(true);
+  });
+
+  it('does not mind the order of keys or a key that is undefined', () => {
+    const mine = base();
+    const { title, id, ...rest } = mine;
+    const shuffled = { ...rest, id, title, parentId: undefined } as Project;
+    expect(sameUserParts(mine, shuffled)).toBe(true);
+  });
+
+  it('is false when someone edited: a cut, a title, who approves', () => {
+    const mine = base();
+    expect(sameUserParts(mine, { ...base(), title: 'Two' })).toBe(false);
+    expect(sameUserParts(mine, { ...base(), cuts: [{ id: 'c1', start: 1, end: 2, reason: 'manual', by: 'you' }] })).toBe(false);
+    expect(sameUserParts(mine, { ...base(), approval: { ...mine.approval, approver: 'Someone else' } })).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { renderSfx, SFX, wavBytes, type SfxId } from '@bmv/shared';
-import { audioStore } from './audioStore';
+import { api } from '../api';
+import { audioStore, waveformOf } from './audioStore';
 
 /** Decoded audio is kept at one rate; the playing context resamples if its own differs. */
 export const RATE = 48000;
@@ -51,11 +52,34 @@ export function remember(ref: string, buffer: AudioBuffer): void {
   useTracks.setState({ [ref]: { state: 'ready', duration: buffer.duration, peaks: peaksOf(buffer) } });
 }
 
-/** Fetches and decodes a track once. Resolves to null when the file is not in this browser. */
+/** The server's drawing of a track's sound, so the timeline can show it before the file itself has been fetched and decoded. */
+async function serverPeaks(ref: string): Promise<{ peaks: Float32Array; duration: number } | null> {
+  const path = waveformOf(ref);
+  if (!path) return null;
+  try {
+    const res = await fetch(api.mediaUrl(path));
+    if (!res.ok) return null;
+    const wave = await res.json() as { perSecond?: number; peaks?: number[] };
+    if (!Array.isArray(wave.peaks) || !wave.peaks.length || !(Number(wave.perSecond) > 0)) return null;
+    const per = Number(wave.perSecond), duration = wave.peaks.length / per;
+    // Brought to the rate the timeline draws at, keeping the loudest moment of each slice.
+    const count = Math.max(1, Math.ceil(duration * PEAKS_PER_SECOND));
+    const peaks = new Float32Array(count);
+    wave.peaks.forEach((v, i) => { const k = Math.min(count - 1, Math.floor((i / per) * PEAKS_PER_SECOND)); if (v > peaks[k]!) peaks[k] = v; });
+    return { peaks, duration };
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches and decodes a track once. Resolves to null when the file is not there. */
 export function loadTrack(ref: string): Promise<AudioBuffer | null> {
   const known = loading.get(ref);
   if (known) return known;
   useTracks.setState({ [ref]: { state: 'loading', duration: 0, peaks: null } });
+  void serverPeaks(ref).then(drawn => {
+    if (drawn && useTracks.getState()[ref]?.state === 'loading') useTracks.setState({ [ref]: { state: 'loading', ...drawn } });
+  });
   const work = (async () => {
     try {
       const blob = await audioStore.blob(ref);
@@ -70,6 +94,13 @@ export function loadTrack(ref: string): Promise<AudioBuffer | null> {
   })();
   loading.set(ref, work);
   return work;
+}
+
+/** A track's file is gone for good (it was deleted): forget what was decoded from it. */
+export function forget(ref: string): void {
+  buffers.delete(ref);
+  loading.delete(ref);
+  useTracks.setState(s => { const next = { ...s }; delete next[ref]; return next; }, true);
 }
 
 export const bufferOf = (ref: string | undefined): AudioBuffer | null => (ref ? buffers.get(ref) ?? null : null);

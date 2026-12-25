@@ -8,13 +8,7 @@
 .ve-cropdrag{position:absolute;inset:0;cursor:grab;touch-action:none}
 .ve-cropdrag[data-dragging]{cursor:grabbing}
 .ve-cropdrag:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:8px}
-/* captions are sized against the picture's width, so a narrower picture draws them larger and higher */
-.ve-frame[data-shape="1:1"] .ve-cap{bottom:9%}
-.ve-frame[data-shape="1:1"] .ve-cap span{font-size:4.2cqw}
-.ve-frame[data-shape="1:1"] .ve-cap[data-style="2"] span{font-size:6cqw}
-.ve-frame[data-shape="9:16"] .ve-cap{left:6%;right:6%;bottom:15%}
-.ve-frame[data-shape="9:16"] .ve-cap span{font-size:5.6cqw}
-.ve-frame[data-shape="9:16"] .ve-cap[data-style="2"] span{font-size:8cqw}
+/* caption size and place for each shape come from the shared rule (captionLayout), set as variables on .ve-cap */
 
 /* rail: a post that did not go out */
 [data-state=failed] .ve-st{background:var(--red-bg);color:var(--red-ink)}

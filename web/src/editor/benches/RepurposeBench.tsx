@@ -6,6 +6,7 @@ import { Pill } from '../../components/parts';
 import { STATUS } from '../../home/status';
 import type { StepView } from '../../lib/steps';
 import { thumbStyle } from '../../lib/thumb';
+import { saveNow } from '../../state/autosave';
 import { refreshProjects, useHome } from '../../state/home';
 import { useJobs } from '../../state/jobs';
 import { useLibrary } from '../../state/library';
@@ -48,6 +49,7 @@ export function RepurposeBench({ project, step }: { project: Project; step: Step
     setBusy(true);
     let count = 0;
     try {
+      await saveNow();
       for (const channel of toMake) { await api.repurpose(project.id, { workflowId: uses(channel)!.id, channel }); count++; }
     } catch {
       showToast(count ? `${count} made. The others could not be started. Check that the editor is running, then try again.` : 'The new versions could not be started. Check that the editor is running, then try again.');

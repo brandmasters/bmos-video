@@ -255,7 +255,9 @@ export async function publish(name, engine, { base, shots, check, shared }) {
   d = await stored(id);
   const link = await page.getByLabel('Approval link').inputValue();
   check(d.approval.state === 'sent' && d.approval.token && link.endsWith(`#/approve/${id}/${d.approval.token}`), 'sending makes the approval link');
-  check(await page.locator('.ve-bh .ve-h').textContent() === 'Waiting for Emma’s yes' && await rail('approval').locator('i').textContent() === 'Sent to Emma' && await page.getByLabel('Who approves').isDisabled(), 'the step waits for Emma');
+  check(await page.locator('.ve-bh .ve-h').textContent() === 'Waiting for Emma’s yes' && await rail('approval').locator('i').textContent() === 'Pass the link on' && await page.getByLabel('Who approves').isDisabled(), 'the step waits for Emma');
+  // Slack is not connected in the mock either: the editor must say the request reached nobody, and give the link.
+  check(d.approval.delivery?.sent === false && await page.locator('.ve-when.is-wait').getAttribute('data-delivery') === 'none' && (await page.locator('.ve-when.is-wait .ve-pill').textContent()) === 'Not sent to Slack' && (await page.locator('.ve-when.is-wait').innerText()).includes('Give Emma this link yourself'), 'with Slack not connected it says "Not sent to Slack" and asks you to pass the link on');
   check(await oneInk(), 'one ink button: "Copy the link"');
   await quiet();
   await shot('73-approval-sent');

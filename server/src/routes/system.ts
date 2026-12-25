@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { subscribe } from '../bus';
-import { config } from '../config';
+import { config, libraryDir } from '../config';
 import { NotFoundError, PlainError } from '../errors';
 import { getJob } from '../jobs/queue';
 import { FFMPEG_VERSION } from '../media/ffmpeg';
+import { deleteSound, storeSound, sweepSounds } from '../media/music';
 import { readLibrary, writeLibrary, type Library } from '../store/library';
 import { allProjects } from '../store/projects';
 
@@ -33,12 +34,23 @@ export function systemRoutes(app: FastifyInstance): void {
     return { ...library, workflows: library.workflows.map(w => ({ ...w, usedOn: projects.filter(p => p.workflowId === w.id).length })) };
   });
 
-  app.put<{ Body: Library }>('/api/library', req => {
+  app.put<{ Body: Library }>('/api/library', async req => {
     const sent = req.body;
     if (!sent || typeof sent !== 'object' || !Array.isArray(sent.workflows) || !Array.isArray(sent.looks)) throw new PlainError('A library needs a list of workflows and a list of looks.');
     if (sent.brand !== undefined && (sent.brand === null || typeof sent.brand !== 'object' || Array.isArray(sent.brand))) throw new PlainError('The brand kit was not sent in a form this server knows.');
     if (sent.brand?.logo !== undefined && !/^data:image\/(png|jpeg|webp|svg\+xml)[;,]/.test(String(sent.brand.logo))) throw new PlainError('The logo needs to be a PNG, JPEG, WebP or SVG picture.');
     // The whole library is kept as sent: the brand kit, and any field a newer browser adds.
-    return writeLibrary(sent);
+    const saved = await writeLibrary(sent);
+    // A track no workflow or video uses any more (and that is over a day old) is cleared away.
+    void sweepSounds(saved.workflows).catch(err => console.error('[music]', err));
+    return saved;
+  });
+
+  // A workflow's own track: kept in `library/`, so every video that workflow edits can use it.
+  app.post('/api/library/audio', req => storeSound(req, libraryDir(), 'library'));
+
+  app.delete<{ Params: { name: string } }>('/api/library/audio/:name', async req => {
+    await deleteSound(libraryDir(), 'library', req.params.name, (await readLibrary()).workflows);
+    return { ok: true };
   });
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, MUSIC_STYLES, musicClip, projectDurations, SFX, SFX_IDS, sfxClips, type AudioClip, type Project } from '@bmv/shared';
 import { isMock } from '../../api';
+import { isLocal } from '../../audio/audioStore';
 import { sampleTune, useTracks } from '../../audio/buffers';
 import { Icon } from '../../components/Icon';
 import { Switch } from '../../components/parts';
@@ -37,7 +38,9 @@ function OwnTrack({ project, music }: { project: Project; music: AudioClip | und
   const line = !music
     ? 'Pick or drop an audio file: MP3, WAV or M4A'
     : info?.state === 'missing'
-      ? 'This track is kept in the browser it was added in. Choose it again here.'
+      ? (isLocal(music.file ?? '') ? 'This track is kept in the browser it was added in. Choose it again here.' : 'This track’s file is not in the editor any more. Choose it again.')
+      : !isMock && isLocal(music.file ?? '')
+        ? 'Only in this browser, so the finished video would leave it out. Choose it again to keep it with the video.'
       : `${clock(music.duration ?? 0)} long · on the video ${whenOf(music, out)}`;
   return (
     <div

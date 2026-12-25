@@ -1,7 +1,10 @@
 import { EventEmitter } from 'node:events';
-import type { Job, Project, StepEvent } from '@bmv/shared';
+import type { Job, StepEvent } from '@bmv/shared';
 
-export interface ServerEvent { event: 'job' | 'project' | 'step'; data: Job | Project | StepEvent | { id: string; deleted: true } }
+/** A project changed: which one, and the save time it has now. The screens read the project again; the document itself is not sent. */
+export interface ProjectChanged { id: string; updatedAt?: string; deleted?: true }
+
+export interface ServerEvent { event: 'job' | 'project' | 'step'; data: Job | ProjectChanged | StepEvent }
 
 const emitter = new EventEmitter();
 emitter.setMaxListeners(0);

@@ -44,10 +44,10 @@ export async function readProject(id: string): Promise<Project> {
   }
 }
 
-/** Saves the document. `tell` sends it to open browser tabs; leave it off when the browser itself is the one saving. */
+/** Saves the document. `tell` lets every open browser tab know it changed (they read it again). */
 export async function writeProject(p: Project, tell = true): Promise<Project> {
   await writeJson(fileOf(p.id), p);
-  if (tell) publish({ event: 'project', data: p });
+  if (tell) publish({ event: 'project', data: { id: p.id, updatedAt: p.updatedAt } });
   return p;
 }
 

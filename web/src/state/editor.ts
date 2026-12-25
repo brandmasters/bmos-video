@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { commit, historyOf, redo, sameServerParts, undo, withServerParts, type History, type Project, type Range, type StepKey } from '@bmv/shared';
+import { commit, historyOf, redo, sameServerParts, sameUserParts, undo, withServerParts, type History, type Project, type Range, type StepKey } from '@bmv/shared';
 import { api } from '../api';
 import { reflowCaptions } from '../lib/captionLines';
 import { player } from '../player/player';
@@ -16,6 +16,12 @@ interface EditorState {
   /** The copy the server is known to hold. Anything else in `history.present` still has to be saved. */
   saved: Project | null;
   save: SaveState;
+  /** The save time of the server's copy as last seen. Sent with every save, so the server can refuse one made from an older copy. */
+  base: string | null;
+  /** The server's copy as last seen, to tell "the server finished something" from "someone edited this in another window". */
+  serverCopy: Project | null;
+  /** The copy on its way to the server right now. */
+  sending: Project | null;
   sel: WordSel | null;
   /** A stretch chosen on the timeline. */
   stretch: Range | null;
@@ -33,7 +39,7 @@ interface EditorState {
   listen: 'cleaned' | 'original';
 }
 
-const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {}, compare: true, split: 0.35, graphic: null, clip: null, listen: 'cleaned' };
+const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', base: null, serverCopy: null, sending: null, sel: null, stretch: null, zoom: 1, snap: true, openTakes: {}, compare: true, split: 0.35, graphic: null, clip: null, listen: 'cleaned' };
 
 export const useEditor = create<EditorState>(() => blank);
 
@@ -61,12 +67,12 @@ export async function openProject(id: string): Promise<void> {
   }
   if (useEditor.getState().id !== id) return;
   if (!server.media || server.status === 'importing' || server.status === 'editing-itself') {
-    useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server });
+    useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server, base: server.updatedAt, serverCopy: server });
     return;
   }
   const local = unsavedCopy(id);
   const present = local && local.updatedAt > server.updatedAt ? withServerParts(local, server) : server;
-  useEditor.setState({ phase: 'ready', history: historyOf(present), saved: server });
+  useEditor.setState({ phase: 'ready', history: historyOf(present), saved: server, base: server.updatedAt, serverCopy: server });
 }
 
 /**
@@ -77,7 +83,7 @@ export async function recheckProject(id: string): Promise<void> {
   let server: Project;
   try { server = await api.getProject(id); } catch { return; }
   if (useEditor.getState().id !== id) return;
-  if (!server.media || server.status === 'importing' || server.status === 'editing-itself') useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server });
+  if (!server.media || server.status === 'importing' || server.status === 'editing-itself') useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server, base: server.updatedAt, serverCopy: server });
   else await reopenProject(id);
 }
 
@@ -139,15 +145,43 @@ export const undoEdit = () => travel(undo);
 export const redoEdit = () => travel(redo);
 
 /**
- * The server changed its parts of the document (an export finished, someone approved). No history step: it is not the user's edit.
+ * A fresh copy of the open video came from the server: after an export, an approval, a post, a refused save, or because
+ * the server said the video changed.
+ *
+ * When only the server's own parts moved (a file was made, someone approved), they are taken and every edit is kept.
+ * No history step: it is not the user's edit.
+ *
+ * When what a person edits differs too, the video was changed in another window. Saving over that would lose their
+ * work without a word, so the newer copy is shown instead, as one step of history: Undo brings this window's version
+ * back, and it is then saved on purpose.
+ *
  * `always` is for a refused save: even with nothing new to take, the document needs a fresh save time.
  */
 export function adoptServer(server: Project, always = false): void {
-  const { history, id } = useEditor.getState();
-  if (!history || id !== server.id) return;
-  if (sameServerParts(history.present, server) && !always) return;
-  const present = { ...withServerParts(history.present, server), updatedAt: new Date().toISOString() };
-  useEditor.setState({ history: { ...history, present } });
+  const { history, id, saved, serverCopy, sending, phase } = useEditor.getState();
+  if (!history || id !== server.id || phase !== 'ready') return;
+  const present = history.present;
+  const known = sameUserParts(present, server) || (!!sending && sameUserParts(sending, server)) || (!!serverCopy && sameUserParts(serverCopy, server));
+  if (!known) {
+    const unsaved = present !== saved && !(serverCopy && sameUserParts(present, serverCopy));
+    localStorage.removeItem(unsavedKey(server.id));
+    lastRun = null;
+    useEditor.setState({ history: commit(history, server), saved: server, save: 'saved', base: server.updatedAt, serverCopy: server, sel: null, stretch: null });
+    showToast(
+      unsaved ? 'This video was changed in another window. You now see that version, not yours.' : 'This video was changed in another window. You now see that version.',
+      { label: unsaved ? 'Bring mine back' : 'Undo', run: undoEdit },
+    );
+    return;
+  }
+  const marks = { base: server.updatedAt, serverCopy: server };
+  if (sameServerParts(present, server) && !always) { useEditor.setState(marks); return; }
+  // Nothing of the user's is waiting to be saved: the server already holds exactly this, so no save is needed.
+  if (present === saved && !always) {
+    const next = { ...withServerParts(present, server), updatedAt: server.updatedAt };
+    useEditor.setState({ history: { ...history, present: next }, saved: next, ...marks });
+    return;
+  }
+  useEditor.setState({ history: { ...history, present: { ...withServerParts(present, server), updatedAt: new Date().toISOString() } }, ...marks });
 }
 
 export const setSel = (sel: WordSel | null) => useEditor.setState({ sel, stretch: null });
@@ -172,7 +206,7 @@ export function useProject(): Project {
 export async function refreshFromServer(id: string): Promise<void> {
   try {
     const server = await api.getProject(id);
-    if (useEditor.getState().phase === 'ready') adoptServer(server);
+    if (useEditor.getState().id === id && useEditor.getState().phase === 'ready') adoptServer(server);
   } catch {
     // The next change tries again.
   }

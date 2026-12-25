@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  clock, cropAxis, cropPosition, exportShape, exportSizeAllowed, projectDurations, scheduleChannels, shapeName, sizeName, EXPORT_SIZES, SHAPES,
+  clock, cropPosition, exportShape, exportSizeAllowed, framingAxis, projectDurations, scheduleChannels, shapeName, sizeName, EXPORT_SIZES, SHAPES,
   type Job, type Project, type Shape,
 } from '@bmv/shared';
-import { api } from '../../api';
+import { api, ConflictError, saidBy } from '../../api';
 import { ExportedVideo } from '../../components/ExportedVideo';
 import { Icon } from '../../components/Icon';
 import { Pill, Switch } from '../../components/parts';
 import type { StepView } from '../../lib/steps';
+import { saveNow } from '../../state/autosave';
 import { adoptServer, apply } from '../../state/editor';
 import { noteJob, useJob } from '../../state/jobs';
 import { showToast } from '../../state/toast';
@@ -54,7 +55,9 @@ export function ExportBench({ project, step }: { project: Project; step: StepVie
   const jobShape = starting ?? (job?.aspect as Shape | undefined) ?? shape;
   const length = clock(projectDurations(project).out);
   const file = fileOf(project, shape);
-  const axis = project.media ? cropAxis(project.media, shape) : null;
+  // "As recorded" keeps the recording's own frame: nothing is cropped, and the file is kept under the nearest shape.
+  const asRecorded = project.export.aspect === 'source';
+  const axis = framingAxis(project);
   const height = exportSizeAllowed(project.media, shape, project.export.height) ? project.export.height : 1080;
   const channel = scheduleChannels(project.schedule)[0];
   const percent = Math.round((job?.progress ?? 0) * 100);
@@ -65,9 +68,13 @@ export function ExportBench({ project, step }: { project: Project; step: StepVie
     setStarting(shape);
     setWatching(null);
     try {
-      noteJob((await api.exportProject(project.id, { aspect: shape, height })).job);
-    } catch {
-      showToast('The video could not be started. Check that the editor is running, then try again.');
+      // The server makes the video from its own copy, so the last edits go there first.
+      if (!(await saveNow())) { showToast('Your last changes could not be saved, so the video was not started. Check that the editor is running, then try again.'); return; }
+      noteJob((await api.exportProject(project.id, { aspect: asRecorded ? 'source' : shape, height })).job);
+    } catch (err) {
+      // One video is made at a time for each project, and none while it edits itself: the server says which, in its own words.
+      if (err instanceof ConflictError) showToast(`${err.said ?? 'This video is already being made.'} Nothing was lost.`);
+      else showToast(saidBy(err) ?? 'The video could not be started. Check that the editor is running, then try again.');
     } finally {
       setStarting(null);
     }
@@ -91,7 +98,7 @@ export function ExportBench({ project, step }: { project: Project; step: StepVie
                 <span className="ve-shape-ic" aria-hidden="true"><i /></span>
                 <button
                   className="ve-shape-pick" aria-pressed={shape === s} disabled={busy && shape !== s}
-                  onClick={() => shape !== s && setExport({ aspect: s }, `Shape: ${shapeName(s)}`)}
+                  onClick={() => project.export.aspect !== s && setExport({ aspect: s }, `Shape: ${shapeName(s)}`)}
                 >
                   <b>{shapeName(s)}</b>
                   <small className="ve-num">{made ? `${sizeName(made.height ?? project.export.height)} · ${length} · made at ${madeAt(made.renderedAt)}` : SHAPE_FOR[s]}</small>

@@ -1,11 +1,21 @@
 import type { Job, Project, StepEvent } from '@bmv/shared';
-import { ConflictError, GoneError, type Api, type Created, type Library } from './types';
+import { ApiError, ConflictError, GoneError, type Api, type Created, type Library, type ProjectChanged, type StoredSound } from './types';
+
+/** The server's own plain sentence for a refusal (`{ "error": "..." }`), when it sent one. */
+async function saidBy(res: Response): Promise<string | undefined> {
+  try {
+    const data = JSON.parse(await res.text()) as { error?: unknown };
+    return typeof data.error === 'string' && data.error.trim() ? data.error.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 async function json<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init);
-  if (res.status === 409) throw new ConflictError();
+  if (res.status === 409) throw new ConflictError(await saidBy(res));
   if (res.status === 404 && path.startsWith('/api/approvals/')) throw new GoneError();
-  if (!res.ok) throw new Error(`${init?.method ?? 'GET'} ${path} answered ${res.status}`);
+  if (!res.ok) throw new ApiError(res.status, await saidBy(res), `${init?.method ?? 'GET'} ${path} answered ${res.status}`);
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
 }
@@ -45,7 +55,9 @@ export const httpApi: Api = {
 
   createSample: async () => asCreated(await json<Created | Project>('/api/projects/sample', { method: 'POST' })),
   getProject: id => json(`/api/projects/${id}`),
-  saveProject: async project => { await json(`/api/projects/${project.id}`, { method: 'PUT', ...body(project) }); },
+  saveProject: async (project, base) => {
+    await json(`/api/projects/${project.id}`, { method: 'PUT', headers: { 'content-type': 'application/json', ...(base ? { 'x-base': base } : {}) }, body: JSON.stringify(project) });
+  },
   deleteProject: async (id, opts) => { await json(`/api/projects/${id}`, { method: 'DELETE', keepalive: opts?.keepalive }); },
   transcribe: id => json(`/api/projects/${id}/transcribe`, { method: 'POST' }),
   exportProject: (id, opts) => json(`/api/projects/${id}/export`, { method: 'POST', ...body(opts ?? {}) }),
@@ -58,6 +70,17 @@ export const httpApi: Api = {
   retryPost: (id, channel) => json(`/api/projects/${id}/schedule/retry`, { method: 'POST', ...body({ channel }) }),
   markPosted: (id, channel) => json(`/api/projects/${id}/schedule/posted`, { method: 'POST', ...body({ channel }) }),
   repurpose: (id, data) => json(`/api/projects/${id}/repurpose`, { method: 'POST', ...body(data) }),
+  uploadAudio(projectId, file) {
+    const form = new FormData();
+    form.append('file', file, file.name);
+    return json<StoredSound>(projectId ? `/api/projects/${projectId}/audio` : '/api/library/audio', { method: 'POST', body: form });
+  },
+  deleteAudio: async (file, opts) => {
+    // "projects/<id>/music-….mp3" or "library/music-….mp3"
+    const project = /^projects\/([^/]+)\/([^/]+)$/.exec(file), shared = /^library\/([^/]+)$/.exec(file);
+    const path = project ? `/api/projects/${project[1]}/audio/${encodeURIComponent(project[2]!)}` : shared ? `/api/library/audio/${encodeURIComponent(shared[1]!)}` : null;
+    if (path) await json(path, { method: 'DELETE', keepalive: opts?.keepalive });
+  },
   getJob: id => json(`/api/jobs/${id}`),
   getLibrary: () => json('/api/library'),
   saveLibrary: async (library: Library) => { await json('/api/library', { method: 'PUT', ...body(library) }); },
@@ -65,7 +88,7 @@ export const httpApi: Api = {
   events(handlers) {
     const source = new EventSource('/api/events');
     source.addEventListener('job', e => handlers.onJob(JSON.parse((e as MessageEvent<string>).data) as Job));
-    source.addEventListener('project', e => handlers.onProject(JSON.parse((e as MessageEvent<string>).data) as { id: string }));
+    source.addEventListener('project', e => handlers.onProject(JSON.parse((e as MessageEvent<string>).data) as ProjectChanged));
     source.addEventListener('step', e => handlers.onStep?.(JSON.parse((e as MessageEvent<string>).data) as StepEvent));
     return () => source.close();
   },

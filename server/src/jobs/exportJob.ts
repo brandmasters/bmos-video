@@ -101,7 +101,7 @@ export async function renderExport(id: string, report: Report, ask: ExportAsk = 
   try {
     let captions = null;
     if (p.captions.on && p.captions.lines.length) {
-      await fs.writeFile(path.join(dir, 'captions.ass'), buildAss(captionCues(p), p.captions.style, { ...frame, shape: cropped ? shape : undefined }, await captionFonts()));
+      await fs.writeFile(path.join(dir, 'captions.ass'), buildAss(captionCues(p), p.captions.style, { ...frame, shape }, await captionFonts()));
       captions = { file: 'captions.ass', fontsDir: path.relative(dir, config.fontsDir).split(path.sep).join('/') };
     }
     const look = await writeLook(p.look, library.looks ?? [], dir);
@@ -127,8 +127,8 @@ export async function renderExport(id: string, report: Report, ask: ExportAsk = 
 
     if (p.graphics.length) {
       report(0.04, 'Drawing the graphics');
-      // As in the preview: the templates are told the shape when the picture is made in it; "as recorded" draws them plain.
-      graphics = await renderGraphics({ graphics: p.graphics, brand: library.brand ?? {}, frame, shape: cropped ? shape : undefined, fps: rate.fps, seconds, dir });
+      // As in the preview: captions and graphics are laid out for the shape the file is kept under ("as recorded": the nearest one).
+      graphics = await renderGraphics({ graphics: p.graphics, brand: library.brand ?? {}, frame, shape, fps: rate.fps, seconds, dir });
     }
     const graph = buildGraph({ ...plan, graphics });
     await fs.writeFile(path.join(dir, 'export.filter'), graph.text);

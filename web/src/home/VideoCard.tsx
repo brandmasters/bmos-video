@@ -51,7 +51,7 @@ export function VideoCard({ project }: { project: ProjectSummary }) {
   const open = () => go({ name: 'editor', id: project.id, step: firstReviewStep(project.steps, project.status) });
   const review = project.status === 'needs-you';
   return (
-    <div className="ve-vidw" data-status={project.status}>
+    <div className="ve-vidw" data-id={project.id} data-status={project.status}>
       <button className="ve-card ve-vid" onClick={open}>
         <span className="ve-shot">
           {project.thumb ? <img src={api.mediaUrl(project.thumb)} alt="" /> : <span className="ve-shot-none"><Icon name="film" size={22} /></span>}

@@ -23,14 +23,16 @@ export interface GraphicViewProps {
   /** On screen now. Off graphics stay in the page, hidden, so they can ease in and out. */
   on: boolean;
   selected?: boolean;
+  /** Comes on without easing in: a graphic that is up on the very first frame (`graphicEasesIn` in shared). */
+  instant?: boolean;
   /** When given, the graphic can be clicked on the video. */
   onPick?: (id: string) => void;
   assets?: GraphicAssets;
 }
 
-export function GraphicView({ graphic: g, brand, on, selected, onPick, assets = KIT_ASSETS }: GraphicViewProps) {
+export function GraphicView({ graphic: g, brand, on, selected, instant, onPick, assets = KIT_ASSETS }: GraphicViewProps) {
   const common = {
-    'data-graphic': g.id, 'data-kind': g.kind, 'data-on': on, 'data-pick': onPick ? '' : undefined,
+    'data-graphic': g.id, 'data-kind': g.kind, 'data-on': on, 'data-instant': instant ? '' : undefined, 'data-pick': onPick ? '' : undefined,
     onClick: onPick ? () => onPick(g.id) : undefined,
   };
   const cls = (kind: string) => `ve-g ve-g--${kind}${selected ? ' is-sel' : ''}`;

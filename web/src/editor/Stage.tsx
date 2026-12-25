@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { clock, cropAxis, cropPosition, exportShape, projectDurations, shapeName, shapeRatio, sourceToOut, type Project, type StepKey } from '@bmv/shared';
+import { captionLayout, clock, cropPosition, exportShape, framingAxis, projectDurations, recordedShape, shapeName, shapeRatio, sourceToOut, type Project, type StepKey } from '@bmv/shared';
 import { api } from '../api';
 import { mixer } from '../audio/mixer';
 import { Icon } from '../components/Icon';
@@ -79,7 +79,10 @@ export function Stage({ project, step }: { project: Project; step: StepKey }) {
   const comparing = useEditor(s => s.compare) && step === 'colour';
   // On the Export step the video is shown in the shape being made, cropped where the export will crop it.
   const shape = exportShape(project);
-  const axis = step === 'export' ? cropAxis(media, shape) : null;
+  const axis = step === 'export' ? framingAxis(project) : null;
+  // Captions and graphics are laid out for the shape of the picture on screen: the one being made on the Export step,
+  // the recording's own (the nearest of the three) everywhere else. The export lays them out by the same rule.
+  const laid = step === 'export' ? shape : recordedShape(media);
   const crop = cropPosition(project);
 
   useEffect(() => player.attach(video.current!), []);
@@ -94,14 +97,15 @@ export function Stage({ project, step }: { project: Project; step: StepKey }) {
   return (
     <section className="ve-stage" aria-label="Video preview">
       <div className="ve-frame-w">
-        <div className={`ve-frame${axis ? ' is-crop' : ''}`} data-axis={axis ?? undefined} data-shape={axis ? shape : undefined} style={style}>
+        <div className={`ve-frame${axis ? ' is-crop' : ''}`} data-axis={axis ?? undefined} data-shape={laid} style={style}>
           <div className="ve-pic">
             <video ref={video} className="ve-video" src={api.mediaUrl(media.proxy)} playsInline preload="auto" onClick={() => player.toggle()} />
             <LookLayer project={project} video={video} comparing={comparing} />
           </div>
           {axis && <Framing project={project} axis={axis} />}
-          {!comparing && project.captions.on && <CaptionOverlay captions={project.captions} words={project.transcript?.words ?? []} step={step} />}
-          {!comparing && <GraphicsOverlay project={project} step={step} shape={axis ? shape : undefined} />}
+          {/* Graphics first, captions over them: the finished file is put together in the same order. */}
+          {!comparing && <GraphicsOverlay project={project} step={step} shape={laid} />}
+          {!comparing && project.captions.on && <CaptionOverlay captions={project.captions} words={project.transcript?.words ?? []} step={step} layout={captionLayout(laid, media.width, media.height)} />}
         </div>
       </div>
       <div className="ve-ctl">

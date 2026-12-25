@@ -270,6 +270,20 @@ export interface Approval {
   sentAt?: string;
   /** What the approver asked to change. Written by the server. */
   notes?: ApprovalNote[];
+  /** Whether the request really reached the place it was sent to. Written by the server on every send. */
+  delivery?: ApprovalDelivery;
+}
+
+/** What became of one request for a yes. `sent: false` means nobody was told: the link has to be passed on by hand. */
+export interface ApprovalDelivery {
+  /** True only when the outside place (Slack) took the message. */
+  sent: boolean;
+  /** Where it was meant to go: 'editor' | 'slack' | 'email'. */
+  via: string;
+  /** Not sent: the plain reason, one or two sentences. */
+  note?: string;
+  /** The approver's page, as people outside this computer reach it. */
+  link: string;
 }
 
 /** One channel's post. Written by the server. */

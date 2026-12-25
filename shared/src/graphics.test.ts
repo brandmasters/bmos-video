@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cutRange, defaultGraphic, emptyProject, graphicOn, placeGraphic, setGraphicOn, titleLine, titleParts, updateGraphic } from './index';
+import { cutRange, defaultGraphic, emptyProject, graphicEasesIn, graphicOn, placeGraphic, setGraphicOn, titleLine, titleParts, updateGraphic } from './index';
 import type { Project } from './index';
 
 function sample(duration = 40): Project {
@@ -67,5 +67,14 @@ describe('graphics', () => {
     expect(titleParts('Emma Clarke,')).toEqual({ text: 'Emma Clarke' });
     expect(titleLine({ text: 'Emma Clarke', sub: 'CEO' })).toBe('Emma Clarke, CEO');
     expect(titleLine({ text: 'Emma Clarke' })).toBe('Emma Clarke');
+  });
+});
+
+describe('graphicEasesIn', () => {
+  it('a graphic on the very first frame is simply there; any later one eases in', () => {
+    expect(graphicEasesIn({ startOut: 0 }, 30)).toBe(false);
+    expect(graphicEasesIn({ startOut: 0.01 }, 30)).toBe(false);
+    expect(graphicEasesIn({ startOut: 0.02 }, 30)).toBe(true);
+    expect(graphicEasesIn({ startOut: 4 }, 25)).toBe(true);
   });
 });

@@ -1,8 +1,8 @@
 # Progress
 
-**Build: 52% done, 48% pending**
+**Build: 71% done, 29% pending**
 
-Updated 26 Dec 2026, 12:47 am India time.
+Updated 26 Dec 2026, 3:10 am India time.
 
 ## Stage 1: the editor core (94%)
 
@@ -23,31 +23,31 @@ Updated 26 Dec 2026, 12:47 am India time.
 | 1.13 Saving: autosave, reopen, delete | Checked |
 | 1.14 Stage 1 test: one video from upload to finished file | Checked |
 
-## Stage 2: the hands-on feel (20%)
+## Stage 2: the hands-on feel (53%)
 
 | Card | State |
 |---|---|
-| 2.1 Colour: one-click correct and the four looks | Being built |
+| 2.1 Colour: one-click correct and the four looks | Built, to be checked |
 | 2.2 Colour: before and after, fine-tune, save as look | Built, to be checked |
-| 2.3 Graphics: intro card, name title, logo | Being built |
-| 2.4 Music track with lowering under speech | Being built |
-| 2.5 Sound effects | Being built |
-| 2.6 Voice clean-up | Being built |
+| 2.3 Graphics: intro card, name title, logo | Built, to be checked |
+| 2.4 Music track with lowering under speech | Built, to be checked |
+| 2.5 Sound effects | Built, to be checked |
+| 2.6 Voice clean-up | Built, to be checked |
 | 2.7 Captions in other languages and mixed speech (needs a key) | Not started |
-| 2.8 Export per platform: wide, tall, square | Being built |
-| 2.9 Keyboard, polish and a full look-over against the design | Not started |
+| 2.8 Export per platform: wide, tall, square | Built, to be checked |
+| 2.9 Keyboard, polish and a full look-over against the design | Built, to be checked |
 
-## Stage 3: workflows (15%)
+## Stage 3: workflows (50%)
 
 | Card | State |
 |---|---|
 | 3.1 Workflow builder: ten steps, a choice in each | Built, to be checked |
-| 3.2 Workflow runner: a dropped video edits itself | Not started |
-| 3.3 Approval page: the video, what was done, yes or changes | Being built |
-| 3.4 Approval in Slack | Not started |
-| 3.5 Scheduling and posting, and the owner is told | Being built |
-| 3.6 Repurpose for another channel | Being built |
-| 3.7 Google Drive: drop a video in a folder | Not started |
-| 3.8 Final test: the whole product, start to finish | Not started |
+| 3.2 Workflow runner: a dropped video edits itself | Built, to be checked |
+| 3.3 Approval page: the video, what was done, yes or changes | Built, to be checked |
+| 3.4 Approval in Slack | Built, to be checked |
+| 3.5 Scheduling and posting, and the owner is told | Built, to be checked |
+| 3.6 Repurpose for another channel | Built, to be checked |
+| 3.7 Google Drive: drop a video in a folder | Being built |
+| 3.8 Final test: the whole product, start to finish | Being built |
 
 Checked = looked at and tested end to end. Built = written and its own checks pass.

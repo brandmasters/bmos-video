@@ -3,13 +3,14 @@ import {
   clock, exportShape, outToSource, postPlan, postPlanWords, projectDurations, whatWasDone, whenLong, APPROVAL_CHANNEL, APPROVAL_PLACES, STEP_NAMES,
   type ApprovalNote, type Project, type StepKey,
 } from '@bmv/shared';
-import { api } from '../../api';
+import { api, saidBy } from '../../api';
 import { ConnectState } from '../../components/Connect';
 import { Icon } from '../../components/Icon';
 import { Face, Pill, WorkflowFace, YouFace } from '../../components/parts';
 import type { StepView } from '../../lib/steps';
 import { player } from '../../player/player';
 import { loadConnections } from '../../state/connections';
+import { saveNow } from '../../state/autosave';
 import { adoptServer, apply } from '../../state/editor';
 import { useLibrary } from '../../state/library';
 import { go, hrefOf } from '../../state/router';
@@ -20,10 +21,19 @@ const OFFLINE = 'Check that the editor is running, then try again.';
 const timeOf = (iso: string | undefined) => (iso ? new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? '';
 
-/** The address of the approval page, for sharing by hand. */
+/**
+ * The address of the approval page, for sharing by hand. When the server was given an address the outside world can
+ * reach (PUBLIC_URL), its link is the one to pass on; otherwise the address this window itself is open at.
+ */
 export function approvalLink(project: Project): string {
+  const fromServer = project.approval.delivery?.link;
+  if (fromServer && fromServer.endsWith(`/${project.approval.token ?? ''}`) && !/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(fromServer)) return fromServer;
   return `${location.origin}${location.pathname}${location.search}${hrefOf({ name: 'approve', id: project.id, token: project.approval.token ?? '' })}`;
 }
+
+/** True when the request was meant for Slack or email and did not get there: nobody has been told yet. */
+export const notDelivered = (project: Project): boolean =>
+  project.approval.state === 'sent' && (project.approval.via ?? 'editor') !== 'editor' && !project.approval.delivery?.sent;
 
 function Notes({ project, notes }: { project: Project; notes: ApprovalNote[] }) {
   const jump = (n: ApprovalNote) => {
@@ -101,18 +111,28 @@ export function ApprovalBench({ project }: { project: Project; step: StepView })
   const open = (key: StepKey) => go({ name: 'editor', id: project.id, step: key });
   const length = clock(projectDurations(project).out);
 
-  const act = async (run: () => Promise<Project>, said: string, failed: string) => {
+  const act = async (run: () => Promise<Project>, said: string | ((p: Project) => string), failed: string) => {
     setBusy(true);
     try {
-      adoptServer(await run());
-      showToast(said);
-    } catch {
-      showToast(`${failed} ${OFFLINE}`);
+      await saveNow();
+      const next = await run();
+      adoptServer(next);
+      showToast(typeof said === 'string' ? said : said(next));
+    } catch (err) {
+      // The server's own sentence when it said no for a reason ("already posted"); otherwise it was not reached.
+      showToast(saidBy(err) ?? `${failed} ${OFFLINE}`);
     } finally {
       setBusy(false);
     }
   };
-  const send = () => act(() => api.sendForApproval(project.id, { approver: approval.approver.trim(), via }), name ? `Sent to ${name} for a yes` : 'Sent for a yes', 'The request could not be sent.');
+  const place = APPROVAL_PLACES.find(p => p.id === via)?.name ?? 'That place';
+  const send = () => act(
+    () => api.sendForApproval(project.id, { approver: approval.approver.trim(), via }),
+    next => (notDelivered(next) ? `Not sent to ${place}: it is not connected. Copy the link for ${who} below.`
+      : via === 'editor' ? `The link for ${who} is ready` : name ? `Sent to ${name} for a yes` : 'Sent for a yes'),
+    'The request could not be sent.',
+  );
+  const unsent = notDelivered(project);
   const takeBack = (said: string) => act(() => api.cancelApproval(project.id), said, 'That could not be taken back.');
   const copy = async () => {
     try { await navigator.clipboard.writeText(approvalLink(project)); showToast('Link copied'); }
@@ -156,10 +176,12 @@ export function ApprovalBench({ project }: { project: Project; step: StepView })
               </div>
             )}
             {state === 'sent' && (
-              <div className="ve-when is-wait">
-                <Pill icon="clock">Waiting for {who}</Pill>
-                <h4>Sent{name ? ` to ${name}` : ''} at {timeOf(approval.sentAt)}</h4>
-                <p>{via === 'editor' ? 'Give them this link. It opens the video and the two buttons, nothing else.' : `${APPROVAL_PLACES.find(p => p.id === via)?.name ?? 'That place'} is not connected yet, so give them this link yourself.`}</p>
+              <div className="ve-when is-wait" data-delivery={via === 'editor' ? 'editor' : unsent ? 'none' : via}>
+                {unsent ? <Pill tone="orange" icon="warn">Not sent to {place}</Pill> : <Pill icon="clock">Waiting for {who}</Pill>}
+                <h4>{unsent ? `Give ${who} this link yourself` : via === 'editor' ? `The link was made at ${timeOf(approval.sentAt)}` : `Sent${name ? ` to ${name}` : ''} at ${timeOf(approval.sentAt)}`}</h4>
+                <p>{unsent ? `${approval.delivery?.note ?? `${place} is not connected, so the request was not sent there.`} Nobody has been told yet.`
+                  : via === 'editor' ? 'Give them this link. It opens the video and the two buttons, nothing else.'
+                  : `${place} has the request. This link opens the same page.`}</p>
                 <input className="ve-in ve-ap-link" readOnly value={approvalLink(project)} aria-label="Approval link" onFocus={e => e.target.select()} />
                 <div className="ve-acts">
                   <button className="ve-btn ve-btn--ink ve-btn--l" onClick={() => void copy()}>Copy the link</button>

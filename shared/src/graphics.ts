@@ -71,3 +71,11 @@ export function placeGraphic(p: Project, id: string, startOut: number, endOut: n
 export function graphicOn(g: Graphic, tOut: number, outDuration: number): boolean {
   return tOut >= g.startOut - 0.0005 && (tOut < g.endOut || g.endOut >= outDuration - 0.0005);
 }
+
+/**
+ * Whether a graphic eases in. One that is up on the very first frame is simply there: an intro card that faded in would
+ * let the recording flash through. The preview and the export both ask here. `fps` is the finished video's frame rate.
+ */
+export function graphicEasesIn(g: Pick<Graphic, 'startOut'>, fps: number): boolean {
+  return Math.round(g.startOut * (fps > 0 ? fps : 30)) > 0;
+}

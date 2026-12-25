@@ -1,4 +1,4 @@
-import type { CaptionStyleId } from '@bmv/shared';
+import { captionGroups, captionLayout, type CaptionLayout, type CaptionStyleId } from '@bmv/shared';
 import type { Cue, CueWord } from './cues';
 import type { CaptionFont, CaptionFonts } from './fonts';
 
@@ -7,9 +7,6 @@ const WHITE = '&HFFFFFF&', GOLD = '&H00B8F5&', INK = '&H181A1B&', NIGHT = '&H131
 /** The caption box is 82% solid; ASS counts see-through-ness, 00 to FF. */
 const BOX_ALPHA = '&H2E&';
 
-/** Sizes follow the approved design: caption text is 3.1% of a wide frame's width, bold pop 4.4%, 7% above the bottom. */
-const CLEAN_SIZE = 0.031, POP_SIZE = 0.044, BOTTOM = 0.07, SIDE = 0.08;
-
 export interface Canvas {
   width: number;
   height: number;
@@ -17,22 +14,8 @@ export interface Canvas {
   shape?: string;
 }
 
-/**
- * The preview's own numbers for each shape (`.ve-frame[data-shape]` in web/src/styles/publish.css): text size as a share
- * of the frame's width for the boxed styles and for bold pop, how far above the bottom the line sits, and the side margin.
- */
-const BY_SHAPE: Record<string, { clean: number; pop: number; bottom: number; side: number }> = {
-  '16:9': { clean: CLEAN_SIZE, pop: POP_SIZE, bottom: BOTTOM, side: SIDE },
-  '1:1': { clean: 0.042, pop: 0.06, bottom: 0.09, side: SIDE },
-  '9:16': { clean: 0.056, pop: 0.08, bottom: 0.15, side: 0.06 },
-};
-
-function layout(canvas: Canvas): { clean: number; pop: number; bottom: number; side: number } {
-  const known = canvas.shape ? BY_SHAPE[canvas.shape] : undefined;
-  if (known) return known;
-  const narrow = (16 / 9) / (canvas.width / canvas.height);
-  return { clean: CLEAN_SIZE * Math.min(1.7, Math.max(1, narrow)), pop: POP_SIZE * Math.min(1.9, Math.max(1, narrow)), bottom: BOTTOM, side: SIDE };
-}
+/** The one rule for caption sizes and places, shared with the preview (`captionLayout` in shared/src/captions.ts). */
+const layout = (canvas: Canvas): CaptionLayout => captionLayout(canvas.shape, canvas.width, canvas.height);
 
 /** A word laid out on a row. `i` is its place among the words it was laid out with. */
 interface Placed { text: string; i: number; x: number; width: number }
@@ -87,24 +70,35 @@ const rowText = (row: Row, spoken: number, colour: string, base: string): string
 const turns = (words: CueWord[], start: number, end: number): { i: number; start: number; end: number }[] =>
   words.map((w, i) => ({ i, start: i === 0 ? start : w.start, end: words[i + 1]?.start ?? end }));
 
+/**
+ * The words that are on screen together, each group as a caption of its own: from its first word (the first group from
+ * the caption's start) until the next group's first word. The grouping is the shared rule the preview uses too.
+ */
+function groupsOf(cue: Cue, style: CaptionStyleId): Cue[] {
+  const groups = captionGroups(cue.words.map(w => w.text), style).map(g => g.map(i => cue.words[i]!));
+  return groups.map((words, g) => ({ words, start: g === 0 ? cue.start : words[0]!.start, end: groups[g + 1]?.[0]!.start ?? cue.end }));
+}
+
 /** Clean line and word by word: white text on a dark round box, bottom centre. Word by word puts a gold tab under the spoken word. */
-function boxed(cue: Cue, canvas: Canvas, font: CaptionFont, byWord: boolean): string[] {
+function boxed(whole: Cue, canvas: Canvas, font: CaptionFont, byWord: boolean): string[] {
   const { clean: size, bottom: BOTTOM, side: SIDE } = layout(canvas);
   const em = canvas.width * size;
   const boxH = 1.7 * em, padX = 0.6 * em, pitch = 1.78 * em;
-  const laid = rows(cue.words, font, em, canvas.width * (1 - 2 * SIDE) - 2 * padX, canvas);
   const out: string[] = [];
-  laid.forEach((row, r) => {
-    const cy = canvas.height * (1 - BOTTOM) - boxH / 2 - (laid.length - 1 - r) * pitch;
-    const at = `{\\an5\\pos(${n1(canvas.width / 2)},${n1(cy)})\\fs${n1(font.assSize(em))}\\bord0\\shad0\\1c${WHITE}}`;
-    out.push(event(0, cue.start, cue.end, box(row.left - padX, cy - boxH / 2, row.width + 2 * padX, boxH, 0.4 * em, NIGHT, BOX_ALPHA)));
-    if (!byWord) { out.push(event(2, cue.start, cue.end, at + rowText(row, -1, WHITE, WHITE))); return; }
-    for (const t of turns(cue.words, cue.start, cue.end)) {
-      const mine = row.words.find(w => w.i === t.i);
-      if (mine) out.push(event(1, t.start, t.end, box(row.left + mine.x - 0.15 * em, cy - 0.66 * em, mine.width + 0.3 * em, 1.32 * em, 0.25 * em, GOLD)));
-      out.push(event(2, t.start, t.end, at + rowText(row, t.i, INK, WHITE)));
-    }
-  });
+  for (const cue of groupsOf(whole, byWord ? 'word-by-word' : 'clean-line')) {
+    const laid = rows(cue.words, font, em, canvas.width * (1 - 2 * SIDE) - 2 * padX, canvas);
+    laid.forEach((row, r) => {
+      const cy = canvas.height * (1 - BOTTOM) - boxH / 2 - (laid.length - 1 - r) * pitch;
+      const at = `{\\an5\\pos(${n1(canvas.width / 2)},${n1(cy)})\\fs${n1(font.assSize(em))}\\bord0\\shad0\\1c${WHITE}}`;
+      out.push(event(0, cue.start, cue.end, box(row.left - padX, cy - boxH / 2, row.width + 2 * padX, boxH, 0.4 * em, NIGHT, BOX_ALPHA)));
+      if (!byWord) { out.push(event(2, cue.start, cue.end, at + rowText(row, -1, WHITE, WHITE))); return; }
+      for (const t of turns(cue.words, cue.start, cue.end)) {
+        const mine = row.words.find(w => w.i === t.i);
+        if (mine) out.push(event(1, t.start, t.end, box(row.left + mine.x - 0.15 * em, cy - 0.66 * em, mine.width + 0.3 * em, 1.32 * em, 0.25 * em, GOLD)));
+        out.push(event(2, t.start, t.end, at + rowText(row, t.i, INK, WHITE)));
+      }
+    });
+  }
   return out;
 }
 
@@ -112,19 +106,14 @@ function boxed(cue: Cue, canvas: Canvas, font: CaptionFont, byWord: boolean): st
 function pop(cue: Cue, canvas: Canvas, font: CaptionFont): string[] {
   const { pop: size, bottom: BOTTOM, side: SIDE } = layout(canvas);
   const em = canvas.width * size;
-  const groups: CueWord[][] = [[]];
-  for (const w of cue.words) {
-    const g = groups[groups.length - 1]!;
-    const letters = g.reduce((n, x) => n + x.text.length + 1, 0) + w.text.length;
-    if (g.length >= 3 || (g.length && letters > 16)) groups.push([w]); else g.push(w);
-  }
+  const groups = groupsOf(cue, 'bold-pop');
   const out: string[] = [];
-  groups.forEach((group, g) => {
-    const row = rows(group, font, em, Infinity, canvas, -0.02 * em)[0]!;
+  groups.forEach(group => {
+    const row = rows(group.words, font, em, Infinity, canvas, -0.02 * em)[0]!;
     const px = em * Math.min(1, (canvas.width * (1 - 2 * SIDE)) / row.width);
     const at = `\\an5\\pos(${n1(canvas.width / 2)},${n1(canvas.height * (1 - BOTTOM) - 0.85 * em)})\\fs${n1(font.assSize(px))}\\fsp${n1(-0.02 * px)}`
       + `\\bord${n1(0.08 * px)}\\shad0\\1c${WHITE}\\3c${NIGHT}`;
-    for (const t of turns(group, g === 0 ? cue.start : group[0]!.start, groups[g + 1]?.[0]!.start ?? cue.end)) {
+    for (const t of turns(group.words, group.start, group.end)) {
       const popIn = t.i === 0 ? '\\fscx86\\fscy86\\t(0,90,\\fscx100\\fscy100)' : '';
       out.push(event(1, t.start, t.end, `{${at}${popIn}}${rowText(row, t.i, GOLD, WHITE)}`));
     }

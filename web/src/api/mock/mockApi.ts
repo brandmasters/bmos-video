@@ -177,6 +177,9 @@ function summary(p: Project): ProjectSummary {
   };
 }
 
+/** Like the server: "as recorded" keeps the recording's own frame and is filed under the nearest shape. */
+const shapeAsked = (p: Project, aspect: string | undefined): string => (!aspect || aspect === 'source' ? exportShape(p) : aspect);
+
 async function runExport(id: string, job: Job, aspect: string | undefined, height: number | undefined): Promise<void> {
   for (let i = 1; i <= 10; i++) {
     await wait(140);
@@ -184,7 +187,7 @@ async function runExport(id: string, job: Job, aspect: string | undefined, heigh
   }
   if (read().some(x => x.id === id)) {
     change(id, p => {
-      const shape = aspect ?? exportShape(p);
+      const shape = shapeAsked(p, aspect);
       const file = { file: MOCK_FILES.proxy, renderedAt: now(), height: height ?? p.export.height };
       return setStep({ ...p, export: { ...p.export, file: file.file, renderedAt: file.renderedAt, files: { ...p.export.files, [shape]: file } } }, 'export', 'done', `${sizeName(file.height)} ready`);
     });
@@ -213,7 +216,7 @@ function settle(p: Project): Project {
 
 /** One post per chosen channel, at the time the schedule asks for. Posts that already went out, or failed, stay as they are. */
 function plan(p: Project): Project {
-  const at = (p.schedule.state !== 'none' && p.schedule.when !== 'weekly' ? p.schedule.at : undefined) ?? plannedTime(p.schedule, new Date())?.toISOString() ?? now();
+  const at = (p.schedule.state !== 'none' && p.schedule.when !== 'weekly' && p.schedule.at && new Date(p.schedule.at) <= new Date() ? p.schedule.at : undefined) ?? plannedTime(p.schedule, new Date())?.toISOString() ?? now();
   const had = p.schedule.posts ?? [];
   const posts: SchedulePost[] = scheduleChannels(p.schedule).map(channel => {
     const old = had.find(x => x.channel === channel);
@@ -269,10 +272,10 @@ const api: Api = {
     return p;
   },
 
-  async saveProject(project) {
+  async saveProject(project, base) {
     await wait(120);
     const stored = read().find(p => p.id === project.id);
-    if (stored && stored.updatedAt > project.updatedAt) throw new ConflictError();
+    if (stored && ((base && base !== stored.updatedAt) || stored.updatedAt > project.updatedAt)) throw new ConflictError();
     // Like the server: the parts it writes itself are never taken from a save.
     let next = stored ? withServerParts(project, stored) : project;
     // A new channel, day or time on an approved video plans its posts again.
@@ -293,7 +296,7 @@ const api: Api = {
   },
 
   async exportProject(id, opts) {
-    const job: Job = { id: newId('job'), projectId: id, kind: 'export', state: 'queued', progress: 0, label: 'Waiting to start', aspect: opts?.aspect ?? exportShape(find(id)) };
+    const job: Job = { id: newId('job'), projectId: id, kind: 'export', state: 'queued', progress: 0, label: 'Waiting to start', aspect: shapeAsked(find(id), opts?.aspect) };
     tell(job);
     void runExport(id, job, opts?.aspect, opts?.height);
     return { job };
@@ -305,7 +308,15 @@ const api: Api = {
     if (!(p.export.files?.[exportShape(p)] ?? p.export.file)) throw new Error('There is no finished video to send');
     return change(id, doc => setStep({
       ...doc, status: 'needs-you',
-      approval: { approver: body.approver.trim(), via: body.via, state: 'sent', token: token(), sentAt: now(), at: now() },
+      approval: (() => {
+        const key = token(), via = body.via;
+        const link = `${location.origin}${location.pathname}${location.search}#/approve/${id}/${key}`;
+        // Like the server: the document says whether the request really reached the place it was sent to.
+        const reached = via !== 'editor' && connected().includes(via);
+        const place = via === 'email' ? 'Email' : 'Slack';
+        const delivery = { sent: reached, via, link, ...(via === 'editor' || reached ? {} : { note: `${place} is not connected, so the request was not sent there. Copy the link and pass it on.` }) };
+        return { approver: body.approver.trim(), via, state: 'sent' as const, token: key, sentAt: now(), at: now(), delivery };
+      })(),
     }, 'approval', 'working', 'Sent'));
   },
 
@@ -374,6 +385,9 @@ const api: Api = {
   getLibrary: async () => ({ ...library, workflows: library.workflows.map(w => ({ ...w, usedOn: read().filter(p => p.workflowId === w.id).length })) }),
   saveLibrary: async next => { library = next; localStorage.setItem(LIBRARY, JSON.stringify(next)); },
 
+  // Mock mode keeps picked tracks in the browser (audioStore), so these two are never reached.
+  uploadAudio: async () => { throw new Error('Mock mode keeps music in the browser'); },
+  deleteAudio: async () => {},
   events(handlers) {
     listeners.add(handlers);
     return () => { listeners.delete(handlers); };

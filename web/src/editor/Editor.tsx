@@ -5,6 +5,7 @@ import { closeProject, openProject, recheckProject, refreshFromServer, useEditor
 import { useJob, useJobs } from '../state/jobs';
 import { useLibrary } from '../state/library';
 import { go } from '../state/router';
+import { moveLocalTracks, sweepDroppedTracks } from './audioActions';
 import { ApprovalBench } from './benches/ApprovalBench';
 import { CaptionsBench } from './benches/CaptionsBench';
 import { ColourBench } from './benches/ColourBench';
@@ -84,7 +85,16 @@ export function Editor({ id, step }: { id: string; step: StepKey }) {
   const phase = useEditor(s => (s.id === id ? s.phase : 'loading'));
   const project = useEditor(s => (s.id === id ? s.history?.present : undefined));
   useEffect(() => { void openProject(id); }, [id]);
+  // Tracks that were removed or swapped are deleted when the video is left, or the page is. (Declared before the
+  // effect that closes the project, so on the way out the document is still there to check against.)
+  useEffect(() => {
+    const leaving = () => sweepDroppedTracks(true);
+    addEventListener('pagehide', leaving);
+    return () => { removeEventListener('pagehide', leaving); sweepDroppedTracks(); };
+  }, [id]);
   useEffect(() => closeProject, []);
+  // A track from before music was uploaded is moved to the server once, so the finished video has it.
+  useEffect(() => { if (phase === 'ready') void moveLocalTracks(id); }, [phase, id]);
 
   return (
     <main className="ve-screen ve-screen--editor">

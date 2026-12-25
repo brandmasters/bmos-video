@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "npm run dev -w server & npm run dev -w web",
     "build": "npm run build -w web",
+    "app": "npm run build -w web && npm run start -w server",
     "start": "npm run start -w server",
     "test": "npm run test -w shared && npm run test -w server",
+    "test:full": "npm run build -w web && npm run test:full -w web",
     "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p web --noEmit",
     "progress": "node scripts/progress.mjs"
   }

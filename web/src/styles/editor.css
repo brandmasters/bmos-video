@@ -21,10 +21,12 @@
 .ve-split i{width:28px;height:28px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;position:relative}
 .ve-ba{position:absolute;top:3cqw;font-size:11.5px;font-weight:600;background:#fff;color:var(--ink);height:22px;padding:0 9px;border-radius:99px;display:flex;align-items:center}
 .ve-ba--b{left:3cqw}.ve-ba--a{right:3cqw}
-.ve-cap{position:absolute;left:8%;right:8%;bottom:7%;text-align:center;pointer-events:none;line-height:1.35}
-.ve-cap span{display:inline;font-weight:600;font-size:3.1cqw;color:#fff;background:rgba(20,20,19,.82);padding:.25em .6em;border-radius:.4em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+/* Row height as the finished file draws it (server/src/export/ass.ts): rows 1.78 em apart, the box 1.7 em tall, its foot on --cap-bottom. */
+.ve-cap{position:absolute;left:var(--cap-side,8%);right:var(--cap-side,8%);bottom:var(--cap-bottom,7%);text-align:center;pointer-events:none;line-height:1.78}
+.ve-cap[data-style="2"]{line-height:1.7}
+.ve-cap span{display:inline;font-weight:600;font-size:calc(var(--cap-size,3.1)*1cqw);color:#fff;background:rgba(20,20,19,.82);padding:.25em .6em;border-radius:.4em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .ve-cap[data-style="1"] span u{text-decoration:none;background:var(--gold);color:var(--ink);border-radius:.25em;padding:0 .15em}
-.ve-cap[data-style="2"] span{background:none;font-weight:800;font-size:4.4cqw;letter-spacing:-.02em;-webkit-text-stroke:.16em var(--night);paint-order:stroke fill}
+.ve-cap[data-style="2"] span{background:none;font-weight:800;font-size:calc(var(--cap-pop,4.4)*1cqw);letter-spacing:-.02em;-webkit-text-stroke:.16em var(--night);paint-order:stroke fill}
 .ve-cap[data-style="2"] span u{text-decoration:none;color:var(--gold)}
 .ve-title{position:absolute;left:5%;bottom:24%;background:#fff;color:var(--ink);border-radius:1.4cqw;padding:1.3cqw 2.2cqw 1.3cqw 1.8cqw;border-left:1cqw solid var(--mint);font-size:2.9cqw;font-weight:700;letter-spacing:-.02em;transition:opacity .25s var(--ease),transform .3s var(--ease)}
 .ve-title small{display:block;font-size:2.1cqw;font-weight:400;color:var(--ink-2);letter-spacing:0}

@@ -30,14 +30,9 @@ export function slackSigned(secret: string, timestamp: string, raw: string, sign
 
 /** Approval, the posts, the connections: sections 4 and 5 of docs/API-NEXT.md. */
 export function publishRoutes(app: FastifyInstance): void {
-  // `x-approval-delivery` says whether the request really went out: "slack" when Slack took it, "none" when nothing is
-  // connected or the place refused it (then `x-approval-note` holds the plain reason), "editor" when it stays in the editor.
-  app.post<WithId & { Body?: { approver?: string; via?: string } }>('/api/projects/:id/approval/send', async (req, reply) => {
-    const { project, delivery, link } = await sendForApproval(req.params.id, req.body ?? {});
-    reply.header('x-approval-delivery', delivery.sent ? delivery.via : delivery.via === 'editor' ? 'editor' : 'none').header('x-approval-link', link);
-    if (delivery.reason) reply.header('x-approval-note', encodeURIComponent(delivery.reason));
-    return project;
-  });
+  // The answer is the Project. `approval.delivery` on it says whether the request really went out (`sent`), the plain
+  // reason when it did not (`note`), and the link to pass on by hand (`link`).
+  app.post<WithId & { Body?: { approver?: string; via?: string } }>('/api/projects/:id/approval/send', req => sendForApproval(req.params.id, req.body ?? {}));
 
   app.post<WithId>('/api/projects/:id/approval/cancel', req => cancelApproval(req.params.id));
 

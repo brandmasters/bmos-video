@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { build } from 'esbuild';
 import type { Page } from 'playwright-core';
-import type { Brand, Graphic } from '@bmv/shared';
+import { graphicEasesIn, type Brand, type Graphic } from '@bmv/shared';
 import { REPO } from '../config';
 import { PlainError } from '../errors';
 import { launchBrowser } from './browser';
@@ -189,7 +189,7 @@ export async function renderGraphics(job: GraphicsJob): Promise<GraphicLayer[]> 
       const hold = (ms: number) => page.evaluate(inPage.at, [g.id, ms] as [string, number]);
 
       // Coming in. The frame at the graphic's start is the transition's first moment: nothing to see yet.
-      const easeIn = when.start > 0;
+      const easeIn = graphicEasesIn(g, fps);
       const inMs = await page.evaluate(inPage.start, [g.id, true] as [string, boolean]);
       const before = await page.evaluate(inPage.box, g.id);
       // A transition held at its very end is over and lets go, so the end is measured a hair before it.

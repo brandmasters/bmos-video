@@ -24,7 +24,9 @@ export function settle(p: Project): Project {
 
 /** One post per chosen channel, at the time the schedule asks for. Posts that already went out, or failed, stay as they are. */
 export function plan(p: Project, now: Date): Project {
-  const kept = p.schedule.state !== 'none' && p.schedule.when !== 'weekly' ? p.schedule.at : undefined;
+  // "As soon as approved" keeps the moment it was first planned for, so adding a channel later does not move it.
+  // A time still ahead is left over from "on a set day": switching to "as soon as approved" means now.
+  const kept = p.schedule.state !== 'none' && p.schedule.when !== 'weekly' && p.schedule.at && new Date(p.schedule.at) <= now ? p.schedule.at : undefined;
   const at = kept ?? plannedTime(p.schedule, now)?.toISOString() ?? now.toISOString();
   const had = p.schedule.posts ?? [];
   const posts: SchedulePost[] = scheduleChannels(p.schedule).map(channel => {

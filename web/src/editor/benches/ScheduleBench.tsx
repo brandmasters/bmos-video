@@ -3,12 +3,13 @@ import {
   draftPostText, exportShape, plannedTime, postPlan, postText, scheduleChannels, whenDay, whenLong, POST_CHANNELS, WEEK_DAYS,
   type PlannedPost, type Project, type Schedule,
 } from '@bmv/shared';
-import { api } from '../../api';
+import { api, saidBy } from '../../api';
 import { ConnectNeeds, ConnectState } from '../../components/Connect';
 import { Icon } from '../../components/Icon';
 import { Pill, Switch } from '../../components/parts';
 import type { StepView } from '../../lib/steps';
 import { isConnected, loadConnections, useConnections } from '../../state/connections';
+import { saveNow } from '../../state/autosave';
 import { adoptServer, apply } from '../../state/editor';
 import { go } from '../../state/router';
 import { showToast } from '../../state/toast';
@@ -26,8 +27,8 @@ function PostRow({ project, post }: { project: Project; post: PlannedPost }) {
   const at = post.at ? new Date(post.at) : null;
   const act = async (run: () => Promise<Project>, said: string) => {
     setBusy(true);
-    try { adoptServer(await run()); showToast(said); }
-    catch { showToast(`That did not work. ${OFFLINE}`); }
+    try { await saveNow(); adoptServer(await run()); showToast(said); }
+    catch (err) { showToast(saidBy(err) ?? `That did not work. ${OFFLINE}`); }
     finally { setBusy(false); }
   };
   const when = post.state === 'posted' ? (at ? `Posted ${whenLong(at)}` : 'Posted')

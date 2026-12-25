@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPTION_LIMITS, makeCaptionLines } from './captions';
+import { CAPTION_LIMITS, captionGroups, captionLayout, makeCaptionLines } from './captions';
 import { emptyProject } from './defaults';
 import { cutWords } from './edit';
 import type { Project, Word } from './model';
@@ -60,5 +60,37 @@ describe('makeCaptionLines', () => {
 
   it('returns nothing without a transcript', () => {
     expect(makeCaptionLines(emptyProject('p', 't'))).toEqual([]);
+  });
+});
+
+describe('captionLayout', () => {
+  it('gives each shape the numbers of the approved design', () => {
+    expect(captionLayout('16:9', 1920, 1080)).toEqual({ clean: 0.031, pop: 0.044, bottom: 0.07, side: 0.08 });
+    expect(captionLayout('1:1', 1080, 1080)).toEqual({ clean: 0.042, pop: 0.06, bottom: 0.09, side: 0.08 });
+    expect(captionLayout('9:16', 1080, 1920)).toEqual({ clean: 0.056, pop: 0.08, bottom: 0.15, side: 0.06 });
+  });
+
+  it('without a shape, grows the text with how narrow the picture is, up to a limit', () => {
+    expect(captionLayout(undefined, 1920, 1080).clean).toBeCloseTo(0.031, 6);
+    expect(captionLayout(undefined, 1440, 1080).clean).toBeCloseTo(0.031 * (16 / 9) / (4 / 3), 6);
+    expect(captionLayout(undefined, 1080, 1920).clean).toBeCloseTo(0.031 * 1.7, 6);
+    expect(captionLayout(undefined, 1080, 1920).pop).toBeCloseTo(0.044 * 1.9, 6);
+  });
+});
+
+describe('captionGroups', () => {
+  const line = 'do this for four weeks and watch writing back'.split(' ');
+  it('shows the whole line in Clean line', () => {
+    expect(captionGroups(line, 'clean-line')).toEqual([[0, 1, 2, 3, 4, 5, 6, 7, 8]]);
+  });
+  it('shows seven words at a time in Word by word', () => {
+    expect(captionGroups(line, 'word-by-word')).toEqual([[0, 1, 2, 3, 4, 5, 6], [7, 8]]);
+  });
+  it('shows up to three short words at a time in Bold pop', () => {
+    expect(captionGroups(line, 'bold-pop')).toEqual([[0, 1, 2], [3, 4, 5], [6, 7], [8]]);
+    expect(captionGroups(['extraordinarily', 'long', 'words'], 'bold-pop')).toEqual([['extraordinarily'.length > 16 ? 0 : 0], [1, 2]]);
+  });
+  it('has nothing to show for an empty line', () => {
+    expect(captionGroups([], 'bold-pop')).toEqual([]);
   });
 });

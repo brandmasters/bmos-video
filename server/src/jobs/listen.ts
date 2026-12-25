@@ -26,7 +26,7 @@ function found(p: Project): string {
  * Sound to script: pulls the sound out, turns speech into words with times, then finds pauses, fillers and retakes
  * and lays out caption lines. Finds things and cuts nothing. `report` gets 0..1 for this part alone.
  */
-export async function listen(id: string, media: NonNullable<Project['media']>, report: Report, then: Project['status'] = 'needs-you'): Promise<Project> {
+export async function listen(id: string, media: NonNullable<Project['media']>, report: Report, then: Project['status'] = 'needs-you', steps?: Project['steps']): Promise<Project> {
   let transcript: Transcript = { engine: 'none', language: 'en', words: [], silences: [] };
   let takeGroups: Project['takeGroups'] = [];
   if (media.hasAudio) {
@@ -53,7 +53,9 @@ export async function listen(id: string, media: NonNullable<Project['media']>, r
     const cuts = p.cuts.filter(stillHolds).map(c => ({ ...c, wordIds: inside(c) }));
     const next: Project = { ...p, transcript, takeGroups, cuts, status: then };
     next.captions = { ...p.captions, lines: makeCaptionLines({ ...next, captions: { ...p.captions, lines: [] } }) };
-    next.steps = p.steps.map(s => (s.key === 'cut' ? { ...s, status: 'review', summary: found(next) } : s));
+    // A video that goes on to edit itself gets its workflow's own steps at once (`steps`), so the count on its card
+    // ("Step 1 of 9") is right from the first moment. Otherwise Cut says what was found, for the person to look at.
+    next.steps = steps ?? p.steps.map(s => (s.key === 'cut' ? { ...s, status: 'review', summary: found(next) } : s));
     return next;
   });
 }

@@ -4,6 +4,7 @@ import {
   repurposeTargets, repurposeUses, resolveLook, secondsWords, SILENCE_LENGTHS, STEP_NAMES, validateWorkflow, VOICE_LEVELS, WEEK_DAYS, WORKFLOW_QUESTIONS,
   workflowStepShort, workflowSummary, type SavedLook, type Workflow, type WorkflowIssue, type WorkflowStep,
 } from '@bmv/shared';
+import { isMock } from '../api';
 import { Icon } from '../components/Icon';
 import { Face, Pill, Switch } from '../components/parts';
 import { AUDIO_TYPES, keepTrack } from '../editor/audioActions';
@@ -112,7 +113,8 @@ function MusicChoices({ c, set }: { c: Choice; set: SetChoice }) {
     if (!file) return;
     setBusy(true);
     try {
-      const track = await keepTrack(file);
+      // A workflow's track is kept with the workflows, so every video it edits can use it.
+      const track = await keepTrack(file, null);
       if (track) set({ style: 'own', track: track.file, trackName: track.name });
     } finally {
       setBusy(false);
@@ -124,7 +126,7 @@ function MusicChoices({ c, set }: { c: Choice; set: SetChoice }) {
       {style === 'own' && (
         <div className="ve-opt ve-sec ve-wftrack">
           <span className="ve-opt-ic ve-opt-ic--gold"><Icon name="note" size={18} /></span>
-          <div className="ve-opt-t ve-opt-t--fit"><b>{c.trackName ? String(c.trackName) : 'No track chosen yet'}</b><small>{c.track ? 'Kept in this browser for now' : 'MP3, WAV or M4A'}</small></div>
+          <div className="ve-opt-t ve-opt-t--fit"><b>{c.trackName ? String(c.trackName) : 'No track chosen yet'}</b><small>{!c.track ? 'MP3, WAV or M4A' : String(c.track).startsWith('local:') ? (isMock ? 'Kept in this browser' : 'Only in the browser it was added in. Choose it again, so videos can use it.') : 'Kept with this workflow'}</small></div>
           <span className="ve-sp" />
           <input ref={input} type="file" accept={AUDIO_TYPES} hidden aria-label="The workflow’s music file" onChange={e => { void use(e.target.files?.[0]); e.target.value = ''; }} />
           <button className="ve-btn ve-btn--s" disabled={busy} onClick={() => input.current?.click()}><Icon name="up" size={14} />{busy ? 'Reading it' : c.track ? 'Change' : 'Choose a track'}</button>

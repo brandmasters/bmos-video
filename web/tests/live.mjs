@@ -1,4 +1,4 @@
-// A pass against the REAL server on 127.0.0.1:4890, which also serves the built web app (run npm run build first).
+// A pass against the REAL server on 127.0.0.1:4890 (or API_URL), which also serves the built web app (run npm run build first).
 // Makes its own sample video through the API, edits it, exports it, and removes it again.
 // WebKit is used because it plays the H.264 light copy; Playwright's Chromium build does not.
 // Run with `npm run test:live -w web`.
@@ -9,7 +9,7 @@ import { webkit } from 'playwright';
 
 const shots = join(dirname(fileURLToPath(import.meta.url)), 'shots');
 mkdirSync(shots, { recursive: true });
-const api = 'http://127.0.0.1:4890', web = process.env.WEB_URL || api; // the server serves the built app; set WEB_URL=http://127.0.0.1:4891 to test the dev server
+const api = process.env.API_URL || 'http://127.0.0.1:4890', web = process.env.WEB_URL || api; // the server serves the built app; set WEB_URL=http://127.0.0.1:4891 to test the dev server
 
 function check(ok, what) {
   if (!ok) throw new Error(`Check failed: ${what}`);
@@ -65,8 +65,8 @@ try {
   await shot('04-captions');
 
   await page.locator('.ve-step[data-step="export"]').click();
-  await page.getByRole('button', { name: /Make the video|Make it again/ }).click();
-  await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 180000 });
+  await page.getByRole('button', { name: /^Make the (wide|tall|square) video/ }).click();
+  await page.getByRole('link', { name: /^Download the/ }).waitFor({ timeout: 180000 });
   const exported = await read();
   check(!!exported.export.file, `the export finished: ${exported.export.file}`);
   check(exported.cuts.length === edited.cuts.length && exported.captions.style === 'bold-pop', 'the export did not disturb the edits');
@@ -78,7 +78,7 @@ try {
 
   await page.waitForFunction(() => document.querySelector('.ve-save')?.textContent === 'Saved', null, { timeout: 10000 });
   await page.reload();
-  await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 20000 });
+  await page.getByRole('link', { name: /^Download the/ }).waitFor({ timeout: 20000 });
   check((await read()).export.file === exported.export.file, 'after a reload the finished file and the edits are still there');
   check(problems.length === 0, `no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
 } catch (err) {

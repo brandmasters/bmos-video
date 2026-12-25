@@ -30,6 +30,7 @@ Copy `.env.example` at the repo root to `.env`. All optional.
 |---|---|---|
 | `MEDIA_DIR` | `./media` | Videos, light copies, exports, the speech model, caption fonts |
 | `PORT` | `4890` | The server listens on `127.0.0.1` only |
+| `WEB_DIST` | `web/dist` | The folder the built web app is served from (tests use their own) |
 | `STT_ENGINE` | `local` | `local`, `sarvam` or `elevenlabs` |
 | `STT_LOCAL_MODEL` | `onnx-community/whisper-small.en_timestamped` | Any Whisper model on Hugging Face with `_timestamped` in its name |
 | `STT_LANGUAGE` | `en` | Only for models that know many languages |
@@ -152,7 +153,7 @@ Measured on this Mac (M2) with other work running: the 24-second spoken sample w
 
 - **The request for a yes.** `approval/send` makes a new token (24 random bytes; the earlier link stops working) and marks the request `sent`. The approver's three routes take the token as their only key and give back the `ApprovalView` and nothing else. Approve, or ask for changes with notes pinned to moments; only an open request can be answered.
 - **Slack** (`src/engines/notify/`). With `SLACK_BOT_TOKEN` + `SLACK_CHANNEL`, or `SLACK_WEBHOOK_URL`, a request sent with `via: "slack"` is delivered as blocks: who it is for, the title, length and where and when it posts, what was done, and three buttons (Watch the video, Approve, Ask for changes), all links to the approval page. With `SLACK_SIGNING_SECRET` too, Approve acts inside Slack through `POST /api/slack/actions`.
-  With nothing set up, or when Slack refuses or cannot be reached, nothing is claimed: the answer's `x-approval-delivery` header is `none`, `x-approval-note` holds the plain reason, `x-approval-link` the link to copy, and `GET /api/connections` says `slack: false`. Email is not built.
+  With nothing set up, or when Slack refuses or cannot be reached, nothing is claimed: the document's `approval.delivery` is `{ sent: false, via, link, note }` (the plain reason and the link to copy), the editor shows "Not sent to Slack" with that link, and `GET /api/connections` says `slack: false`. Email is not built.
 - **Posts** (`posts.ts`). On a yes, one post per chosen channel is planned (`scheduleChannels`, `plannedTime` from shared). A small scheduler looks for due posts every `SCHEDULER_SECONDS`. A connected channel posts and is marked `posted` with the real time; a channel that is not connected waits as it is (or, with `POST_UNCONNECTED=fail`, is marked failed with "This channel is not connected yet."). A real failed attempt is `failed` with one plain sentence and the button that fixes it. Nothing is ever marked posted that did not go out.
 - **Connectors** (`src/engines/post/`). One small interface (`PostConnector`: `connected`, `account`, `post`). None exists yet, so every channel answers through `none`. A real one is added with `registerConnector` when the server starts; it throws `PostError(sentence, fix)` when a post does not go out.
 - **Versions** (`POST …/repurpose`). The new project plays the same recording: nothing is copied. Its folder holds only its own document, exports and music. Deleting a video keeps a recording that another version still uses, and removes it with the last one.

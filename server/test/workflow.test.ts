@@ -159,9 +159,12 @@ describe('the sample clip, dropped with the LinkedIn workflow', () => {
     token = sent.data.approval.token!;
     expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
     // Nothing is connected: nothing left this computer, the answer says so, and the link is there to copy.
-    expect(sent.headers.get('x-approval-delivery')).toBe('none');
-    expect(decodeURIComponent(sent.headers.get('x-approval-note')!)).toBe('Slack is not connected, so the request was not sent there. Copy the link and pass it on.');
-    expect(sent.headers.get('x-approval-link')).toMatch(new RegExp(`/#/approve/${project.id}/${token}$`));
+    expect(sent.data.approval.delivery).toEqual({
+      sent: false, via: 'slack', note: 'Slack is not connected, so the request was not sent there. Copy the link and pass it on.',
+      link: expect.stringMatching(new RegExp(`/#/approve/${project.id}/${token}$`)),
+    });
+    // It is on the stored document too, so a reload says the same.
+    expect((await get(project.id)).approval.delivery).toEqual(sent.data.approval.delivery);
     const places = (await api<{ connections: { id: string; connected: boolean }[] }>('GET', '/api/connections')).data.connections;
     expect(places).toEqual(['LinkedIn', 'Instagram', 'YouTube', 'slack', 'email'].map(id => ({ id, connected: false })));
     project = sent.data;
@@ -206,7 +209,7 @@ describe('the sample clip, dropped with the LinkedIn workflow', () => {
     expect(now.schedule.state).toBe('none'); expect(now.schedule.posts).toBeUndefined(); expect(now.status).toBe('needs-you');
 
     const again = await api<Project>('POST', `/api/projects/${project.id}/approval/send`, { approver: 'Emma Clarke', via: 'editor' });
-    expect(again.headers.get('x-approval-delivery')).toBe('editor');
+    expect(again.data.approval.delivery).toEqual({ sent: false, via: 'editor', link: expect.stringContaining(`/#/approve/${project.id}/`) });
     expect(again.data.approval.token).not.toBe(token);
     expect(again.data.approval.notes).toBeUndefined();
     expect((await api('GET', `/api/approvals/${project.id}/${token}`)).status).toBe(404);

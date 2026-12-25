@@ -176,6 +176,12 @@ const OWNS: Record<StepKey, (keyof Project)[]> = {
 /** Steps a person does; the run sets them up and does not "work" on them. */
 const SET_UP_ONLY: ReadonlySet<StepKey> = new Set(['approval', 'schedule', 'repurpose']);
 
+/** A video's steps as its workflow is about to start on it: waiting where the workflow has the step on, off where it has not. */
+export function stepsAtStart(saved: Workflow): Project['steps'] {
+  const workflow = normalizeWorkflow(saved);
+  return STEP_KEYS.map(key => ({ key, status: stepOf(workflow, key)?.on ? 'waiting' : 'off', summary: '' }));
+}
+
 async function tell(id: string, key: StepKey, status: StepStatus, summary: string, change: (p: Project) => Project = p => p): Promise<void> {
   await updateProject(id, p => setStep(change(p), key, status, summary));
   publish({ event: 'step', data: { projectId: id, key, status, summary } });
@@ -194,7 +200,7 @@ export async function runWorkflow(id: string, report: Report = () => {}, only?: 
   try {
     await updateProject(id, p => ({
       ...p, status: 'editing-itself',
-      steps: STEP_KEYS.map(key => (only && !only.includes(key) ? p.steps.find(s => s.key === key) ?? { key, status: 'waiting', summary: '' } : { key, status: stepOf(workflow, key)?.on ? 'waiting' : 'off', summary: '' })),
+      steps: stepsAtStart(workflow).map(fresh => (only && !only.includes(fresh.key) ? p.steps.find(s => s.key === fresh.key) ?? fresh : fresh)),
     }));
     const on = keys.filter(key => stepOf(workflow, key)?.on);
     for (const [i, key] of on.entries()) {

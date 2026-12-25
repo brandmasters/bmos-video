@@ -1,16 +1,14 @@
 import { createWriteStream } from 'node:fs';
-import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance } from 'fastify';
-import { defaultSteps, emptyProject, makeCaptionLines, newId, versionRoot, withServerParts, type Project } from '@bmv/shared';
-import { mediaPath, projectDir } from '../config';
-import { NotFoundError, PlainError } from '../errors';
+import { defaultSteps, emptyProject, makeCaptionLines, versionRoot, withServerParts, type Project } from '@bmv/shared';
+import { projectDir } from '../config';
+import { PlainError } from '../errors';
 import { startExport } from '../jobs/exportJob';
 import { startImport, startTranscribe } from '../jobs/importJob';
 import { hasJob } from '../jobs/queue';
-import { makeWaveform } from '../media/derive';
-import { ffprobe } from '../media/ffmpeg';
+import { deleteSound, storeSound } from '../media/music';
 import { SAMPLE_FILE, SAMPLE_TITLE, makeSample } from '../media/sample';
 import { plan, planKey } from '../publish/posts';
 import { readLibrary } from '../store/library';
@@ -24,20 +22,6 @@ const titleOf = (fileName: string): string => path.basename(fileName, path.extna
 function extensionOf(fileName: string): string {
   const ext = path.extname(fileName).toLowerCase();
   return /^\.[a-z0-9]{1,5}$/.test(ext) ? ext : '.mp4';
-}
-
-/** Sound files the music step takes. */
-const SOUND_TYPES = ['.mp3', '.wav', '.m4a', '.aac', '.ogg'];
-const SOUND_NAME = /^music-[A-Za-z0-9_-]{1,40}\.(mp3|wav|m4a|aac|ogg)$/;
-const waveformOf = (name: string): string => `${name}.waveform.json`;
-
-/** Length of a sound file in seconds. Throws when the file holds no sound. */
-async function soundLength(file: string): Promise<number> {
-  const raw = JSON.parse(await ffprobe(['-print_format', 'json', '-show_format', '-show_streams', file])) as { streams?: { codec_type?: string; duration?: string }[]; format?: { duration?: string } };
-  const sound = raw.streams?.find(s => s.codec_type === 'audio');
-  const seconds = Number(raw.format?.duration ?? sound?.duration ?? 0);
-  if (!sound || !(seconds > 0)) throw new Error('no sound in this file');
-  return Math.round(seconds * 1000) / 1000;
 }
 
 export function projectRoutes(app: FastifyInstance): void {
@@ -85,16 +69,20 @@ export function projectRoutes(app: FastifyInstance): void {
 
   // The browser is the editor: the last save wins, but an older copy than the stored one is refused.
   // The parts the server writes (files, the yes, the posts: `withServerParts`) are never taken from a save.
+  // `x-base` is the save time of the copy the browser started from. When the stored copy has moved on since (another
+  // window saved, or the server changed its own parts), the save is refused and the browser reads the video again.
   app.put<WithId & { Body: Project }>('/api/projects/:id', (req, reply) => inTurn(req.params.id, async () => {
     const stored = await readProject(req.params.id);
     const sent = req.body;
+    const base = typeof req.headers['x-base'] === 'string' ? req.headers['x-base'] : '';
     if (!sent || sent.id !== stored.id || sent.version !== 1 || !Array.isArray(sent.cuts) || !Array.isArray(sent.steps) || !sent.export || !sent.approval || !sent.schedule) throw new PlainError('That is not a saved copy of this video.');
-    if (sent.updatedAt < stored.updatedAt) return reply.code(409).send({ error: 'This video was changed somewhere else after you opened it. Open it again to carry on.', updatedAt: stored.updatedAt });
+    if ((base && base !== stored.updatedAt) || sent.updatedAt < stored.updatedAt) return reply.code(409).send({ error: 'This video was changed somewhere else after you opened it. Open it again to carry on.', updatedAt: stored.updatedAt });
     let next = withServerParts(sent, stored);
     // A new channel, day or time on an approved video plans its posts again.
     const replanned = next.approval.state === 'approved' && planKey(stored) !== planKey(next);
     if (replanned) next = plan(next, new Date());
-    return writeProject(next, replanned);
+    // Every open window is told, so a second window on this video does not carry on from an old copy.
+    return writeProject(next);
   }));
 
   app.delete<WithId>('/api/projects/:id', async req => {
@@ -146,36 +134,13 @@ export function projectRoutes(app: FastifyInstance): void {
   // The document is not touched here: the browser adds the clip to `project.audio` with the `file` this returns.
   app.post<WithId>('/api/projects/:id/audio', async req => {
     const project = await readProject(req.params.id);
-    if (!req.isMultipart()) throw new PlainError('Send the sound as a form upload, in a field called "file".');
-    const dir = projectDir(project.id);
-    let stored: { name: string; originalName: string } | null = null;
-    for await (const part of req.parts()) {
-      if (part.type === 'field' || part.fieldname !== 'file' || stored) { if (part.type === 'file') part.file.resume(); continue; }
-      const ext = path.extname(part.filename).toLowerCase();
-      if (!SOUND_TYPES.includes(ext)) { part.file.resume(); throw new PlainError('That kind of sound file is not supported. Use an MP3, WAV, M4A, AAC or OGG file.'); }
-      const name = `${newId('music').replace(/_/g, '-')}${ext}`;
-      await pipeline(part.file, createWriteStream(path.join(dir, name)));
-      stored = { name, originalName: part.filename };
-    }
-    if (!stored) throw new PlainError('No sound file came with that upload. Choose a file and try again.');
-    const file = path.join(dir, stored.name);
-    try {
-      const duration = await soundLength(file);
-      await makeWaveform(file, path.join(dir, waveformOf(stored.name)), true);
-      return { file: mediaPath(project.id, stored.name), name: stored.originalName, duration, waveform: mediaPath(project.id, waveformOf(stored.name)) };
-    } catch (err) {
-      await Promise.all([file, path.join(dir, waveformOf(stored.name))].map(f => fs.rm(f, { force: true })));
-      throw new PlainError('This file could not be read as sound. Try an MP3, WAV or M4A file.', 400, { cause: err });
-    }
+    return storeSound(req, projectDir(project.id), `projects/${project.id}`);
   });
 
+  // Refused (409) while the saved video still plays the file.
   app.delete<{ Params: { id: string; name: string } }>('/api/projects/:id/audio/:name', async req => {
     const project = await readProject(req.params.id);
-    const { name } = req.params;
-    if (!SOUND_NAME.test(name)) throw new NotFoundError('That sound file');
-    const dir = projectDir(project.id);
-    if (!(await fs.stat(path.join(dir, name)).catch(() => null))) throw new NotFoundError('That sound file');
-    await Promise.all([name, waveformOf(name)].map(f => fs.rm(path.join(dir, f), { force: true })));
+    await deleteSound(projectDir(project.id), `projects/${project.id}`, req.params.name, (await readLibrary()).workflows);
     return { ok: true };
   });
 }

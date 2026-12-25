@@ -8,8 +8,12 @@ import { Who } from './Who';
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'the speaker';
 
+/**
+ * What "Clean voice" does. The preview plays the last two and takes out low rumble; the steady-noise step (hiss, a fan,
+ * air conditioning) runs when the video is made, so that line says so. Keep these true to `VOICE` in server/src/export/sound.ts.
+ */
 const DOES: { title: string; note: string }[] = [
-  { title: 'Lowers room noise', note: 'Fan hum, rumble and street sound' },
+  { title: 'Lowers room noise', note: 'Low rumble here; steady hiss and fan noise too in the finished video' },
   { title: 'Evens out loudness', note: 'Quiet words come up, loud words come down' },
   { title: 'Brings the voice forward', note: 'A little more clarity on every word' },
 ];
@@ -45,7 +49,7 @@ export function VoiceBench({ project, step }: { project: Project; step: StepView
             <button className="ve-chip" disabled={!clean} aria-pressed={!clean || listen === 'original'} onClick={() => { mixer.wake(); setListen('original'); }}>Original</button>
             <button className="ve-chip" disabled={!clean} aria-pressed={clean && listen === 'cleaned'} onClick={() => { mixer.wake(); setListen('cleaned'); }}>Cleaned</button>
           </div>
-          <p className="ve-hs ve-voice-hint">{clean ? 'Press play and switch between the two.' : 'Switch Clean voice on to compare the two.'}</p>
+          <p className="ve-hs ve-voice-hint">{clean ? 'Press play and switch between the two. The finished video also takes out steady hiss, which you hear on the Export step.' : 'Switch Clean voice on to compare the two.'}</p>
         </div>
         <div className="ve-sec">
           <div className="ve-lab">What it does</div>
