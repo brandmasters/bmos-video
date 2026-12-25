@@ -6,6 +6,8 @@ import { makeProxy, makeThumbs, makeWaveform } from '../media/derive';
 import { probe, probeSource } from '../media/probe';
 import { POSTER, failed, readProject, updateProject, writeProject } from '../store/projects';
 import { listen } from './listen';
+import { readLibrary } from '../store/library';
+import { startWorkflow } from '../workflow/run';
 import { enqueue, type Report } from './queue';
 
 /** Runs one step; a failure that was not written for people gets these plain words instead. */
@@ -48,7 +50,17 @@ async function run(id: string, sourceName: string, originalName: string, report:
   // From here the video can be opened and played, whatever happens to the speech step.
   await updateProject(id, p => ({ ...p, media }));
 
-  await listen(id, media, (f, label) => report(0.6 + f * 0.4, label));
+  // A video added with a workflow goes straight on to edit itself: the workflow takes its turn in the line of jobs.
+  const workflow = await workflowOf(id);
+  await listen(id, media, (f, label) => report(0.6 + f * 0.4, label), workflow ? 'editing-itself' : 'needs-you');
+  if (workflow) startWorkflow(id);
+}
+
+/** The id of the video's workflow when it is one the library still has. */
+async function workflowOf(id: string): Promise<string | null> {
+  const { workflowId } = await readProject(id);
+  if (!workflowId) return null;
+  return (await readLibrary()).workflows.some(w => w.id === workflowId) ? workflowId : null;
 }
 
 const markFailed = (id: string) => async (message: string): Promise<void> => {

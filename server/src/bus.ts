@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
-import type { Job, Project } from '@bmv/shared';
+import type { Job, Project, StepEvent } from '@bmv/shared';
 
-export interface ServerEvent { event: 'job' | 'project'; data: Job | Project | { id: string; deleted: true } }
+export interface ServerEvent { event: 'job' | 'project' | 'step'; data: Job | Project | StepEvent | { id: string; deleted: true } }
 
 const emitter = new EventEmitter();
 emitter.setMaxListeners(0);

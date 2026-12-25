@@ -52,8 +52,8 @@ async function next(): Promise<void> {
 }
 
 /** Adds a job to the line. Jobs run one at a time, in the order they came. */
-export function enqueue(projectId: Id, kind: Job['kind'], label: string, run: Work['run'], onFail?: Work['onFail']): Job {
-  const job: Job = { id: newId('job'), projectId, kind, state: 'queued', progress: 0, label };
+export function enqueue(projectId: Id, kind: Job['kind'], label: string, run: Work['run'], onFail?: Work['onFail'], more: Pick<Job, 'aspect'> = {}): Job {
+  const job: Job = { id: newId('job'), projectId, kind, state: 'queued', progress: 0, label, ...more };
   jobs.set(job.id, job);
   waiting.push({ job, run, onFail });
   publish({ event: 'job', data: { ...job } });

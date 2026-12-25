@@ -116,13 +116,41 @@ describe('the spoken sample, from import to export', () => {
     project = out.project;
   });
 
-  it('exports the other caption styles and shapes, keeping only the last file', async () => {
-    for (const [style, aspect] of [['clean-line', '9:16'], ['bold-pop', '1:1']] as const) {
-      const out = await exported({ ...project, captions: { ...project.captions, style }, export: { ...project.export, aspect } });
-      expect(out.streams.video).toBeGreaterThan(5);
-      project = out.project;
+  it('exports the other shapes at their own size, keeps one file for each shape, and replaces a shape made again', async () => {
+    const exports = () => fs.readdirSync(file(`projects/${project.id}`)).filter(f => f.startsWith('export-')).sort();
+    // The first export was "as recorded": a wide recording, so its file is kept as the wide one.
+    expect(Object.keys(project.export.files ?? {})).toEqual(['16:9']);
+    expect(project.export.files!['16:9']!.file).toBe(project.export.file);
+    for (const [style, aspect, w, h] of [['clean-line', '9:16', 1080, 1920], ['bold-pop', '1:1', 1080, 1080]] as const) {
+      expect((await api('PUT', `/api/projects/${project.id}`, { ...project, captions: { ...project.captions, style } })).status).toBe(200);
+      const { data } = await api<{ job: Job }>('POST', `/api/projects/${project.id}/export`, { aspect });
+      expect(data.job).toMatchObject({ kind: 'export', aspect });
+      expect(await mods.finished(data.job.id)).toMatchObject({ state: 'done' });
+      project = (await api<Project>('GET', `/api/projects/${project.id}`)).data;
+      const made = project.export.files![aspect]!;
+      expect(made).toMatchObject({ file: project.export.file, height: 1080 });
+      const raw = JSON.parse(await mods.ffprobe(['-print_format', 'json', '-show_streams', file(made.file)])) as { streams: { codec_type: string; width?: number; height?: number; duration: string }[] };
+      expect(raw.streams.find(s => s.codec_type === 'video')).toMatchObject({ width: w, height: h });
+      expect(Number(raw.streams.find(s => s.codec_type === 'video')!.duration)).toBeGreaterThan(5);
+      // The save did not choose this shape: the project's own choice is the person's.
+      expect(project.export.aspect).toBe('source');
     }
-    expect(fs.readdirSync(file(`projects/${project.id}`)).filter(f => f.startsWith('export-'))).toEqual(['export-3.mp4']);
+    expect(exports()).toEqual(['export-1.mp4', 'export-2.mp4', 'export-3.mp4']);
+    expect(project.steps.find(s => s.key === 'export')).toMatchObject({ status: 'done', summary: '1080p ready' });
+
+    // The tall one again, framed to the left edge at 720p: its older file goes, the other shapes stay.
+    expect((await api('PUT', `/api/projects/${project.id}`, { ...project, export: { ...project.export, cropX: 0, file: 'made/up.mp4', files: {} } })).status).toBe(200);
+    const again = await api<{ job: Job }>('POST', `/api/projects/${project.id}/export`, { aspect: '9:16', height: 720 });
+    expect(await mods.finished(again.data.job.id)).toMatchObject({ state: 'done' });
+    project = (await api<Project>('GET', `/api/projects/${project.id}`)).data;
+    expect(exports()).toEqual(['export-1.mp4', 'export-3.mp4', 'export-4.mp4']);
+    expect(Object.keys(project.export.files!).sort()).toEqual(['16:9', '1:1', '9:16']);
+    expect(project.export.files!['9:16']).toMatchObject({ file: `projects/${project.id}/export-4.mp4`, height: 720 });
+    expect(project.export.cropX).toBe(0);
+
+    // A size the recording is too small for, and a shape that does not exist, are refused in plain words.
+    expect(await api('POST', `/api/projects/${project.id}/export`, { aspect: '16:9', height: 2160 })).toMatchObject({ status: 400, data: { error: expect.stringContaining('too small for 4K') } });
+    expect((await api('POST', `/api/projects/${project.id}/export`, { aspect: '4:3' })).status).toBe(400);
   });
 
   it('refuses an older copy and deletes cleanly', async () => {

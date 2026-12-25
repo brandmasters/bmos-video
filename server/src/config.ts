@@ -23,6 +23,15 @@ export const config = {
   sttLanguage: process.env.STT_LANGUAGE ?? 'en',
 };
 
+/**
+ * The address people outside this computer reach the editor at, for the link in an approval request.
+ * Read when needed, so a test can set it. Without one, the link works on this computer only.
+ */
+export const publicUrl = (): string => (process.env.PUBLIC_URL?.trim() || `http://${config.host}:${config.port}`).replace(/\/+$/, '');
+
+/** Where the approver's page for one request lives. The token is the only key to it. */
+export const approvalLink = (projectId: string, token: string): string => `${publicUrl()}/#/approve/${encodeURIComponent(projectId)}/${encodeURIComponent(token)}`;
+
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export const isSafeId = (id: string): boolean => SAFE_ID.test(id);

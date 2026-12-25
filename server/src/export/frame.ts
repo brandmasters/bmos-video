@@ -1,5 +1,4 @@
-import type { ExportSettings, Media } from '@bmv/shared';
-import type { Range } from '@bmv/shared';
+import { exportCrop, exportSize, type ExportSettings, type Media, type Project, type Range, type Shape } from '@bmv/shared';
 
 const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -29,6 +28,23 @@ export function frameOf(media: Media, settings: ExportSettings): Frame {
   }
   const scale = Math.min(1, settings.height / Math.min(w, h));
   return { crop, width: even(w * scale), height: even(h * scale) };
+}
+
+/**
+ * The finished video for one of the three shapes: the part of the recording the shared `exportCrop` keeps
+ * (with the person's own framing), made exactly the size the shared `exportSize` gives.
+ */
+export function shapeFrame(p: Pick<Project, 'export'> & { media: Media }, shape: Shape, height: number): Frame {
+  const { media } = p;
+  const rect = exportCrop(p, shape)!;
+  const down = (n: number): number => Math.max(2, Math.floor(n / 2) * 2);
+  const width = Math.min(even(rect.w), down(media.width)), tall = Math.min(even(rect.h), down(media.height));
+  const whole = width >= down(media.width) && tall >= down(media.height);
+  const at = (n: number, room: number): number => Math.min(Math.max(0, room), Math.max(0, Math.floor(n / 2) * 2));
+  return {
+    crop: whole ? null : { width, height: tall, x: at(rect.x, media.width - width), y: at(rect.y, media.height - tall) },
+    ...exportSize(shape, height),
+  };
 }
 
 const COMMON_RATES: [number, string][] = [[23.976, '24000/1001'], [24, '24'], [25, '25'], [29.97, '30000/1001'], [30, '30'], [50, '50'], [59.94, '60000/1001'], [60, '60']];

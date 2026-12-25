@@ -26,7 +26,7 @@ function found(p: Project): string {
  * Sound to script: pulls the sound out, turns speech into words with times, then finds pauses, fillers and retakes
  * and lays out caption lines. Finds things and cuts nothing. `report` gets 0..1 for this part alone.
  */
-export async function listen(id: string, media: NonNullable<Project['media']>, report: Report): Promise<Project> {
+export async function listen(id: string, media: NonNullable<Project['media']>, report: Report, then: Project['status'] = 'needs-you'): Promise<Project> {
   let transcript: Transcript = { engine: 'none', language: 'en', words: [], silences: [] };
   let takeGroups: Project['takeGroups'] = [];
   if (media.hasAudio) {
@@ -51,7 +51,7 @@ export async function listen(id: string, media: NonNullable<Project['media']>, r
   return updateProject(id, p => {
     const inside = (c: Cut) => transcript.words.filter(w => (w.start + w.end) / 2 >= c.start && (w.start + w.end) / 2 < c.end).map(w => w.id);
     const cuts = p.cuts.filter(stillHolds).map(c => ({ ...c, wordIds: inside(c) }));
-    const next: Project = { ...p, transcript, takeGroups, cuts, status: 'needs-you' };
+    const next: Project = { ...p, transcript, takeGroups, cuts, status: then };
     next.captions = { ...p.captions, lines: makeCaptionLines({ ...next, captions: { ...p.captions, lines: [] } }) };
     next.steps = p.steps.map(s => (s.key === 'cut' ? { ...s, status: 'review', summary: found(next) } : s));
     return next;

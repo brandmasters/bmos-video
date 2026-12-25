@@ -10,7 +10,29 @@ const BOX_ALPHA = '&H2E&';
 /** Sizes follow the approved design: caption text is 3.1% of a wide frame's width, bold pop 4.4%, 7% above the bottom. */
 const CLEAN_SIZE = 0.031, POP_SIZE = 0.044, BOTTOM = 0.07, SIDE = 0.08;
 
-export interface Canvas { width: number; height: number }
+export interface Canvas {
+  width: number;
+  height: number;
+  /** The shape being made ("16:9" | "1:1" | "9:16"). Captions are laid out for it as the preview lays them out; without it, by the frame's own proportions. */
+  shape?: string;
+}
+
+/**
+ * The preview's own numbers for each shape (`.ve-frame[data-shape]` in web/src/styles/publish.css): text size as a share
+ * of the frame's width for the boxed styles and for bold pop, how far above the bottom the line sits, and the side margin.
+ */
+const BY_SHAPE: Record<string, { clean: number; pop: number; bottom: number; side: number }> = {
+  '16:9': { clean: CLEAN_SIZE, pop: POP_SIZE, bottom: BOTTOM, side: SIDE },
+  '1:1': { clean: 0.042, pop: 0.06, bottom: 0.09, side: SIDE },
+  '9:16': { clean: 0.056, pop: 0.08, bottom: 0.15, side: 0.06 },
+};
+
+function layout(canvas: Canvas): { clean: number; pop: number; bottom: number; side: number } {
+  const known = canvas.shape ? BY_SHAPE[canvas.shape] : undefined;
+  if (known) return known;
+  const narrow = (16 / 9) / (canvas.width / canvas.height);
+  return { clean: CLEAN_SIZE * Math.min(1.7, Math.max(1, narrow)), pop: POP_SIZE * Math.min(1.9, Math.max(1, narrow)), bottom: BOTTOM, side: SIDE };
+}
 
 /** A word laid out on a row. `i` is its place among the words it was laid out with. */
 interface Placed { text: string; i: number; x: number; width: number }
@@ -67,7 +89,8 @@ const turns = (words: CueWord[], start: number, end: number): { i: number; start
 
 /** Clean line and word by word: white text on a dark round box, bottom centre. Word by word puts a gold tab under the spoken word. */
 function boxed(cue: Cue, canvas: Canvas, font: CaptionFont, byWord: boolean): string[] {
-  const em = canvas.width * CLEAN_SIZE * Math.min(1.7, Math.max(1, (16 / 9) / (canvas.width / canvas.height)));
+  const { clean: size, bottom: BOTTOM, side: SIDE } = layout(canvas);
+  const em = canvas.width * size;
   const boxH = 1.7 * em, padX = 0.6 * em, pitch = 1.78 * em;
   const laid = rows(cue.words, font, em, canvas.width * (1 - 2 * SIDE) - 2 * padX, canvas);
   const out: string[] = [];
@@ -87,7 +110,8 @@ function boxed(cue: Cue, canvas: Canvas, font: CaptionFont, byWord: boolean): st
 
 /** Bold pop: two or three big words at a time, dark outline, the spoken word in gold, each group popping in. */
 function pop(cue: Cue, canvas: Canvas, font: CaptionFont): string[] {
-  const em = canvas.width * POP_SIZE * Math.min(1.9, Math.max(1, (16 / 9) / (canvas.width / canvas.height)));
+  const { pop: size, bottom: BOTTOM, side: SIDE } = layout(canvas);
+  const em = canvas.width * size;
   const groups: CueWord[][] = [[]];
   for (const w of cue.words) {
     const g = groups[groups.length - 1]!;

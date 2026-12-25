@@ -38,9 +38,21 @@ export async function makeProxy(source: string, out: string, info: Probe, onProg
 export const WAVEFORM_PER_SECOND = 50;
 const WAVE_RATE = 8000;
 
-/** Loudness peaks, 50 a second, each 0..1. The sound is read as it streams by, never held whole. */
-export async function makeWaveform(source: string, out: string, hasAudio: boolean): Promise<void> {
-  const peaks: number[] = [];
+/** What `waveform.json` holds. */
+export interface Waveform {
+  perSecond: number;
+  /** 0..1, where 1 is this file's own loudest moment: a quiet recording draws as tall as a loud one. */
+  peaks: number[];
+  /** The loudest moment's true level, 0..1 of full scale. `peaks[i] * peak` is the level as recorded. */
+  peak: number;
+}
+
+/**
+ * Loudness peaks, 50 a second, drawn against the file's own loudest moment. The sound is read as it streams by, never held whole.
+ * A file that is silent throughout (nothing above -60 dB) is left flat rather than blown up into noise.
+ */
+export async function makeWaveform(source: string, out: string, hasAudio: boolean): Promise<Waveform> {
+  const raw: number[] = [];
   if (hasAudio) {
     const per = WAVE_RATE / WAVEFORM_PER_SECOND;
     let peak = 0, count = 0, odd: number | null = null;
@@ -50,16 +62,21 @@ export async function makeWaveform(source: string, out: string, hasAudio: boolea
         const sample = (lo: number, hi: number) => {
           const v = Math.abs(((hi << 8) | lo) << 16 >> 16) / 32768;
           if (v > peak) peak = v;
-          if (++count === per) { peaks.push(Math.round(peak * 1000) / 1000); peak = 0; count = 0; }
+          if (++count === per) { raw.push(peak); peak = 0; count = 0; }
         };
         if (odd !== null && chunk.length) { sample(odd, chunk[0]!); odd = null; i = 1; }
         for (; i + 1 < chunk.length; i += 2) sample(chunk[i]!, chunk[i + 1]!);
         if (i < chunk.length) odd = chunk[i]!;
       },
     });
-    if (count) peaks.push(Math.round(peak * 1000) / 1000);
+    if (count) raw.push(peak);
   }
-  await fs.writeFile(out, JSON.stringify({ perSecond: WAVEFORM_PER_SECOND, peaks }));
+  let top = 0;
+  for (const v of raw) if (v > top) top = v;
+  const scale = top > 0.001 ? 1 / top : 1;
+  const wave: Waveform = { perSecond: WAVEFORM_PER_SECOND, peaks: raw.map(v => Math.round(Math.min(1, v * scale) * 1000) / 1000), peak: Math.round(top * 10000) / 10000 };
+  await fs.writeFile(out, JSON.stringify(wave));
+  return wave;
 }
 
 export interface Thumbs { thumbEvery: number; thumbCols: number; thumbW: number; thumbH: number }
@@ -71,7 +88,9 @@ export async function makeThumbs(proxy: string, sprite: string, poster: string, 
   const thumbH = even((thumbW * info.height) / info.width);
   const rows = Math.ceil(Math.ceil(info.duration / thumbEvery) / thumbCols);
   // The light copy has a whole picture (keyframe) every second, and only those are read: a 20-minute video takes a second or two, not fifteen.
-  await ffmpeg(['-skip_frame', 'nokey', '-i', proxy, '-vf', `fps=1/${thumbEvery}:start_time=0,scale=${thumbW}:${thumbH},tile=${thumbCols}x${rows}`, '-frames:v', '1', '-q:v', '4', sprite]);
+  // The pictures can run out a tile or two before the grid is full (the last second is rarely a whole one, and an uneven
+  // frame rate ends early); the last picture is then repeated, so no tile is ever left black.
+  await ffmpeg(['-skip_frame', 'nokey', '-i', proxy, '-vf', `fps=1/${thumbEvery}:start_time=0,scale=${thumbW}:${thumbH},tpad=stop=-1:stop_mode=clone,tile=${thumbCols}x${rows}`, '-frames:v', '1', '-q:v', '4', sprite]);
   await ffmpeg(['-ss', String(Math.min(1, info.duration / 2)), '-i', proxy, '-vf', `scale=${even((480 * info.width) / info.height)}:480`, '-frames:v', '1', '-q:v', '3', poster]);
   return { thumbEvery, thumbCols, thumbW, thumbH };
 }

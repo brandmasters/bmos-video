@@ -156,31 +156,38 @@ describe('graphics in the finished file', () => {
   /**
    * Where two frames differ: the box around every changed pixel, as shares of the frame, and how much of the looked-at
    * area changed. `skip` leaves a box out (the logo, when looking for the title).
+   * `perRow` is how many changed points a row needs before it counts: with 4, a hair-thin line is left out. (The encoder
+   * rounds a sharp edge of the picture a little differently when a graphic sits on that edge further up; seen at 9:16,
+   * where an edge between two colour blocks runs straight down from under the logo.)
    */
-  function changed(a: Buffer, b: Buffer, w: number, h: number, skip?: Box): Box {
+  function changed(a: Buffer, b: Buffer, w: number, h: number, skip?: Box, perRow = 1): Box {
     const box = { left: 1, top: 1, right: 0, bottom: 0, count: 0 };
     let seen = 0;
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
-      const fx = x / w, fy = y / h;
-      if (skip && fx >= skip.left - 0.02 && fx <= skip.right + 0.02 && fy >= skip.top - 0.02 && fy <= skip.bottom + 0.02) continue;
-      seen++;
-      const i = (y * w + x) * 3;
-      if (Math.max(Math.abs(a[i]! - b[i]!), Math.abs(a[i + 1]! - b[i + 1]!), Math.abs(a[i + 2]! - b[i + 2]!)) < 12) continue;
-      box.count++;
-      box.left = Math.min(box.left, fx); box.right = Math.max(box.right, fx); box.top = Math.min(box.top, fy); box.bottom = Math.max(box.bottom, fy);
+    for (let y = 0; y < h; y += 2) {
+      const row: number[] = [];
+      for (let x = 0; x < w; x += 2) {
+        const fx = x / w, fy = y / h;
+        if (skip && fx >= skip.left - 0.02 && fx <= skip.right + 0.02 && fy >= skip.top - 0.02 && fy <= skip.bottom + 0.02) continue;
+        seen++;
+        const i = (y * w + x) * 3;
+        if (Math.max(Math.abs(a[i]! - b[i]!), Math.abs(a[i + 1]! - b[i + 1]!), Math.abs(a[i + 2]! - b[i + 2]!)) >= 12) row.push(fx);
+      }
+      if (row.length < perRow) continue;
+      box.count += row.length;
+      box.left = Math.min(box.left, row[0]!); box.right = Math.max(box.right, row[row.length - 1]!); box.top = Math.min(box.top, y / h); box.bottom = Math.max(box.bottom, y / h);
     }
     box.count /= seen;
     return box;
   }
 
-  it.each([['16:9', 1280, 720], ['9:16', 406, 720], ['1:1', 720, 720]] as const)('are on where and when they should be at %s', async (aspect, w, h) => {
+  it.each([['16:9', 1280, 720], ['9:16', 720, 1280], ['1:1', 720, 720]] as const)('are on where and when they should be at %s', async (aspect, w, h) => {
     const shape = { ...project.export, aspect, height: 720 };
     const bare = await exported({ ...project, graphics: [], export: shape });
     const frames = [0, 30, 59, 75, 92, 120, 149, 175, 230];
     const without = await Promise.all(frames.map(n => frameOf(bare.export.file!, n, w, h)));
     const done = await exported({ ...project, graphics, export: shape });
     const withThem = await Promise.all(frames.map(n => frameOf(done.export.file!, n, w, h)));
-    const at = (n: number, skip?: Box) => changed(without[frames.indexOf(n)]!, withThem[frames.indexOf(n)]!, w, h, skip);
+    const at = (n: number, skip?: Box) => changed(without[frames.indexOf(n)]!, withThem[frames.indexOf(n)]!, w, h, skip, 4);
 
     // The intro card covers the whole picture for its two seconds, from the very first frame, in its own colour (#FBFAF7).
     // (A few of the clip's blocks are close to that colour themselves, so "the whole picture" is most of it, edge to edge.)

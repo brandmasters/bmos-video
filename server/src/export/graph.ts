@@ -2,6 +2,7 @@ import type { Matrix } from '../media/probe';
 import type { Frame, FrameRange } from './frame';
 import type { GraphicLayer } from './graphics';
 import { MATRIX, lookFilters, lookStep } from './look';
+import { mixLines, voiceFilters, type SoundMix } from './sound';
 
 export interface GraphPlan {
   ranges: FrameRange[];
@@ -19,6 +20,17 @@ export interface GraphPlan {
   captions: { file: string; fontsDir: string } | null;
   /** For a bright-range (HDR) source: an addition to the `scale` filter, and the filters that follow it. From `media/colour`. */
   sdr?: { scale: string; filters: string[] };
+  /** Sound beyond the video's own. Without it the finished file carries the video's sound only. */
+  sound?: {
+    /** "Clean voice" is on. */
+    clean: boolean;
+    /** Music and sound effects (from `prepareSound`). */
+    mix: SoundMix;
+    /** The last filters: the loudness of the whole mix (from `balance`). */
+    level: string[];
+    /** Length of the finished video in seconds, for a video with no sound of its own. */
+    seconds: number;
+  };
 }
 
 export interface Graph { text: string; video: string; audio: string | null }
@@ -30,13 +42,16 @@ const n6 = (n: number): string => n.toFixed(6);
  * Picture is put on an even frame grid and cut by frame number; sound is cut at the same instants,
  * with a 4 ms fade either side of each join so a cut never clicks.
  */
-function cutStage(plan: GraphPlan): string[] {
+function cutStage(plan: GraphPlan, want: { picture: boolean; sound: boolean } = { picture: true, sound: plan.hasAudio }): string[] {
   const { ranges, rate } = plan;
   const n = ranges.length;
   const list = (name: string) => ranges.map((_, i) => `[${name}${i}]`).join('');
-  const lines = [`[0:v:0]fps=${rate.text}:start_time=0,setsar=1,split=${n}${list('vs')}`];
-  ranges.forEach((r, i) => lines.push(`[vs${i}]trim=start_frame=${r.from}:end_frame=${r.to},setpts=PTS-STARTPTS[v${i}]`));
-  if (plan.hasAudio) {
+  const lines: string[] = [];
+  if (want.picture) {
+    lines.push(`[0:v:0]fps=${rate.text}:start_time=0,setsar=1,split=${n}${list('vs')}`);
+    ranges.forEach((r, i) => lines.push(`[vs${i}]trim=start_frame=${r.from}:end_frame=${r.to},setpts=PTS-STARTPTS[v${i}]`));
+  }
+  if (want.sound) {
     // Sound is made stereo here (a phone's mono, a camera's 5.1) and starts at the same instant as the picture.
     lines.push(`[0:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=${n}${list('as')}`);
     ranges.forEach((r, i) => {
@@ -45,8 +60,8 @@ function cutStage(plan: GraphPlan): string[] {
       lines.push(`[as${i}]atrim=start=${n6(r.from / rate.fps)}:end=${n6(r.to / rate.fps)},asetpts=PTS-STARTPTS${fades}[a${i}]`);
     });
   }
-  const joined = ranges.map((_, i) => `[v${i}]${plan.hasAudio ? `[a${i}]` : ''}`).join('');
-  lines.push(`${joined}concat=n=${n}:v=1:a=${plan.hasAudio ? 1 : 0}[vcut]${plan.hasAudio ? '[acut]' : ''}`);
+  const joined = ranges.map((_, i) => `${want.picture ? `[v${i}]` : ''}${want.sound ? `[a${i}]` : ''}`).join('');
+  lines.push(`${joined}concat=n=${n}:v=${want.picture ? 1 : 0}:a=${want.sound ? 1 : 0}${want.picture ? '[vcut]' : ''}${want.sound ? '[acut]' : ''}`);
   return lines;
 }
 
@@ -101,22 +116,43 @@ function pictureStage(plan: GraphPlan): string[] {
   ];
 }
 
-/** Sound stages after the cut, in order. */
-function soundStages(): string[][] {
-  return [
-    // Stage 2: voice clean-up goes here.
-    // MUSIC SLOT: music and sound effects are mixed in here, before the loudness step. The level line for music under
-    // speech comes from shared/src/audio.ts (`DUCK`, `speechRegionsOut` and the envelope built from them), so the export
-    // and the preview use the same numbers. Uploaded music files sit in the project folder (`POST /api/projects/:id/audio`).
-    // Not built yet: an export today carries the video's own sound only.
-    ['loudnorm=I=-16:TP=-1.5:LRA=11', 'aresample=48000'],
-  ];
+/** True when the finished file has sound: the video's own, or music and effects laid on a silent one. */
+const hasSound = (plan: GraphPlan): boolean => plan.hasAudio || !!(plan.sound && (plan.sound.mix.music.length || plan.sound.mix.sfx.length));
+
+/**
+ * Sound after the cut, in order: the voice cleaned (when asked), music and sound effects laid over it, then one
+ * loudness for the whole mix. `first` is the ffmpeg input number of the first music or effect input; `last` replaces
+ * the loudness filters (the export measures the mix with a meter there before it chooses them).
+ */
+function soundStage(plan: GraphPlan, first: number, last?: string[]): string[] {
+  const { sound } = plan;
+  // Without the newer plan the sound is levelled in one pass, as before.
+  if (!sound) return [`[acut]${(last ?? ['loudnorm=I=-16:TP=-1.5:LRA=11', 'aresample=48000']).join(',')}[aout]`];
+  const lines: string[] = [];
+  // A video with no sound of its own still gets its music: laid on silence of the video's length.
+  if (plan.hasAudio) lines.push(`[acut]${sound.clean ? voiceFilters().join(',') : 'anull'}[avoice]`);
+  else lines.push(`anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,atrim=end=${n6(sound.seconds)}[avoice]`);
+  lines.push(...mixLines(sound.mix, first, 'avoice', 'amixed'));
+  lines.push(`[amixed]${[...(last ?? sound.level), 'aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo'].join(',')}[aout]`);
+  return lines;
 }
 
-/** The whole filter graph for one export, built from the plan alone. */
+/** The whole filter graph for one export, built from the plan alone. Music and effect inputs follow the graphics' inputs. */
 export function buildGraph(plan: GraphPlan): Graph {
   const lines = cutStage(plan);
   lines.push(...pictureStage(plan));
-  if (plan.hasAudio) lines.push(`[acut]${soundStages().flat().join(',')}[aout]`);
-  return { text: lines.join(';\n'), video: '[vout]', audio: plan.hasAudio ? '[aout]' : null };
+  const sound = hasSound(plan);
+  if (sound) lines.push(...soundStage(plan, 1 + (plan.graphics?.length ?? 0)));
+  return { text: lines.join(';\n'), video: '[vout]', audio: sound ? '[aout]' : null };
+}
+
+/**
+ * The sound alone, with `last` in place of the loudness filters: for measuring the mix before the real run.
+ * The video file is input 0 and the music and effect inputs follow it directly. Null when there is no sound at all.
+ */
+export function buildSoundGraph(plan: GraphPlan, last: string[]): Graph | null {
+  if (!hasSound(plan)) return null;
+  const lines = plan.hasAudio ? cutStage(plan, { picture: false, sound: true }) : [];
+  lines.push(...soundStage(plan, 1, last));
+  return { text: lines.join(';\n'), video: '', audio: '[aout]' };
 }

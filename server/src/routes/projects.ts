@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance } from 'fastify';
-import { newId, type Project } from '@bmv/shared';
+import { defaultSteps, emptyProject, makeCaptionLines, newId, versionRoot, withServerParts, type Project } from '@bmv/shared';
 import { mediaPath, projectDir } from '../config';
 import { NotFoundError, PlainError } from '../errors';
 import { startExport } from '../jobs/exportJob';
@@ -12,7 +12,10 @@ import { hasJob } from '../jobs/queue';
 import { makeWaveform } from '../media/derive';
 import { ffprobe } from '../media/ffmpeg';
 import { SAMPLE_FILE, SAMPLE_TITLE, makeSample } from '../media/sample';
-import { createProject, deleteProject, listProjects, readProject, writeProject } from '../store/projects';
+import { plan, planKey } from '../publish/posts';
+import { readLibrary } from '../store/library';
+import { allProjects, createProject, deleteProject, inTurn, listProjects, readProject, setStep, updateProject, writeProject } from '../store/projects';
+import { startWorkflow } from '../workflow/run';
 
 type WithId = { Params: { id: string } };
 
@@ -81,15 +84,18 @@ export function projectRoutes(app: FastifyInstance): void {
   app.get<WithId>('/api/projects/:id', req => readProject(req.params.id));
 
   // The browser is the editor: the last save wins, but an older copy than the stored one is refused.
-  app.put<WithId & { Body: Project }>('/api/projects/:id', async (req, reply) => {
+  // The parts the server writes (files, the yes, the posts: `withServerParts`) are never taken from a save.
+  app.put<WithId & { Body: Project }>('/api/projects/:id', (req, reply) => inTurn(req.params.id, async () => {
     const stored = await readProject(req.params.id);
     const sent = req.body;
-    if (!sent || sent.id !== stored.id || sent.version !== 1 || !Array.isArray(sent.cuts)) throw new PlainError('That is not a saved copy of this video.');
+    if (!sent || sent.id !== stored.id || sent.version !== 1 || !Array.isArray(sent.cuts) || !Array.isArray(sent.steps) || !sent.export || !sent.approval || !sent.schedule) throw new PlainError('That is not a saved copy of this video.');
     if (sent.updatedAt < stored.updatedAt) return reply.code(409).send({ error: 'This video was changed somewhere else after you opened it. Open it again to carry on.', updatedAt: stored.updatedAt });
-    // What the server made stays the server's: the files, and the last finished export.
-    const rendered = stored.export.file ? { file: stored.export.file, renderedAt: stored.export.renderedAt } : {};
-    return writeProject({ ...sent, media: stored.media, export: { ...sent.export, ...rendered } }, false);
-  });
+    let next = withServerParts(sent, stored);
+    // A new channel, day or time on an approved video plans its posts again.
+    const replanned = next.approval.state === 'approved' && planKey(stored) !== planKey(next);
+    if (replanned) next = plan(next, new Date());
+    return writeProject(next, replanned);
+  }));
 
   app.delete<WithId>('/api/projects/:id', async req => {
     await readProject(req.params.id);
@@ -103,11 +109,37 @@ export function projectRoutes(app: FastifyInstance): void {
     return { job: startTranscribe(project) };
   });
 
-  app.post<WithId>('/api/projects/:id/export', async req => {
+  app.post<WithId & { Body?: { aspect?: string; height?: number } }>('/api/projects/:id/export', async req => {
     const project = await readProject(req.params.id);
     if (hasJob(project.id, 'import')) throw new PlainError('This video has not finished coming in yet.', 409);
     if (hasJob(project.id, 'export')) throw new PlainError('This video is already being exported.', 409);
-    return { job: startExport(project) };
+    const ask = req.body && typeof req.body === 'object' ? req.body : {};
+    return { job: startExport(project, { ...(ask.aspect !== undefined ? { aspect: String(ask.aspect) } : {}), ...(ask.height !== undefined ? { height: Number(ask.height) } : {}) }) };
+  });
+
+  // The same video again for another channel. The new version plays the very same recording (nothing is copied),
+  // starts from the same words, and is edited by the chosen workflow exactly like an upload.
+  app.post<WithId & { Body?: { workflowId?: string; channel?: string } }>('/api/projects/:id/repurpose', async req => {
+    const from = await readProject(req.params.id);
+    if (!from.media) throw new PlainError('This video has not finished coming in yet.', 409);
+    const workflowId = String(req.body?.workflowId ?? '');
+    const channel = String(req.body?.channel ?? '').trim().slice(0, 80);
+    if (!(await readLibrary()).workflows.some(w => w.id === workflowId)) throw new PlainError('That workflow is not saved any more. Pick another one.');
+    const root = versionRoot(from);
+    const made = await createProject(from.title, workflowId);
+    const base = { ...emptyProject(made.id, from.title), createdAt: made.createdAt };
+    const fresh: Project = {
+      ...base, workflowId, parentId: root, ...(channel ? { channel } : {}), status: 'editing-itself',
+      media: from.media, transcript: from.transcript, speaker: from.speaker,
+      // The retakes that were found come along; which take is kept is the new workflow's own choice.
+      takeGroups: from.takeGroups, steps: defaultSteps(),
+    };
+    fresh.captions = { ...fresh.captions, lines: makeCaptionLines(fresh) };
+    const project = await writeProject(fresh);
+    const versions = (await allProjects()).filter(p => p.parentId === root).length;
+    await updateProject(from.id, doc => setStep(doc, 'repurpose', 'done', `${versions} version${versions === 1 ? '' : 's'}`));
+    startWorkflow(project.id);
+    return { project };
   });
 
   // Music for the music step. The file goes straight to the project's folder, a piece at a time, like a video does.

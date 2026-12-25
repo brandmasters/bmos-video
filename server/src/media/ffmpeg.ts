@@ -20,6 +20,8 @@ export interface RunOptions {
   seconds?: number;
   /** Called with raw output instead of collecting it (for piping decoded sound). */
   onData?: (chunk: Buffer) => void;
+  /** Resolve with what ffmpeg wrote about its work (its log, at "info" level) instead of its output. For filters that report by logging. */
+  logs?: boolean;
 }
 
 function run(bin: string, args: string[], opts: RunOptions = {}): Promise<string> {
@@ -35,16 +37,16 @@ function run(bin: string, args: string[], opts: RunOptions = {}): Promise<string
       while ((m = at.exec(text))) last = m[1];
       if (last && opts.onProgress && opts.seconds) opts.onProgress(Math.min(1, Number(last) / 1e6 / opts.seconds));
     });
-    child.stderr.on('data', (chunk: Buffer) => { err = (err + chunk.toString()).slice(-4000); });
+    child.stderr.on('data', (chunk: Buffer) => { err = (err + chunk.toString()).slice(opts.logs ? -40000 : -4000); });
     child.on('error', reject);
-    child.on('close', code => (code === 0 ? resolve(out) : reject(new Error(`${bin} stopped with code ${code}: ${err.trim()}`))));
+    child.on('close', code => (code === 0 ? resolve(opts.logs ? err : out) : reject(new Error(`${bin} stopped with code ${code}: ${err.trim()}`))));
   });
 }
 
 /** Runs ffmpeg quietly. With `onProgress`, progress is read from ffmpeg's own `-progress` output. */
 export function ffmpeg(args: string[], opts: RunOptions = {}): Promise<string> {
   const progress = opts.onProgress ? ['-progress', 'pipe:1', '-nostats'] : [];
-  return run(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...progress, ...args], opts);
+  return run(FFMPEG, ['-hide_banner', '-loglevel', opts.logs ? 'info' : 'error', '-nostdin', '-y', ...progress, ...(opts.logs && !opts.onProgress ? ['-nostats'] : []), ...args], opts);
 }
 
 export const ffprobe = (args: string[]): Promise<string> => run(FFPROBE, ['-v', 'error', ...args]);

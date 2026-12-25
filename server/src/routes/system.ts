@@ -5,6 +5,7 @@ import { NotFoundError, PlainError } from '../errors';
 import { getJob } from '../jobs/queue';
 import { FFMPEG_VERSION } from '../media/ffmpeg';
 import { readLibrary, writeLibrary, type Library } from '../store/library';
+import { allProjects } from '../store/projects';
 
 export function systemRoutes(app: FastifyInstance): void {
   app.get('/api/health', () => ({ ok: true, version: config.version, ffmpeg: FFMPEG_VERSION, engine: config.sttEngine }));
@@ -26,7 +27,11 @@ export function systemRoutes(app: FastifyInstance): void {
     req.raw.on('close', () => { stop(); clearInterval(beat); });
   });
 
-  app.get('/api/library', () => readLibrary());
+  // Each workflow says how many videos use it.
+  app.get('/api/library', async () => {
+    const [library, projects] = await Promise.all([readLibrary(), allProjects()]);
+    return { ...library, workflows: library.workflows.map(w => ({ ...w, usedOn: projects.filter(p => p.workflowId === w.id).length })) };
+  });
 
   app.put<{ Body: Library }>('/api/library', req => {
     const sent = req.body;
