@@ -1,0 +1,14 @@
+{
+  "name": "bmos-video",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "dev": "npm run dev -w server & npm run dev -w web",
+    "build": "npm run build -w web",
+    "start": "npm run start -w server",
+    "test": "npm run test -w shared && npm run test -w server",
+    "typecheck": "tsc -p shared --noEmit && tsc -p server --noEmit && tsc -p web --noEmit",
+    "progress": "node scripts/progress.mjs"
+  }
+}
