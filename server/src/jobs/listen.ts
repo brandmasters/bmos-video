@@ -2,10 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { makeCaptionLines, type Cut, type Project, type Transcript } from '@bmv/shared';
 import { analyse } from '../analysis';
+import { snapWords } from '../analysis/snap';
 import { config, projectDir } from '../config';
 import { sttEngine } from '../engines/stt';
 import { PlainError } from '../errors';
 import { makeSpeechAudio } from '../media/derive';
+import { envelopeOf } from '../media/envelope';
 import { updateProject } from '../store/projects';
 import type { Report } from './queue';
 
@@ -35,7 +37,9 @@ export async function listen(id: string, media: NonNullable<Project['media']>, r
       await makeSpeechAudio(path.join(config.mediaDir, media.file), wav, media.duration, f => report(f * 0.1));
       const heard = await engine.transcribe(wav, (f, label) => report(0.1 + f * 0.8, label ?? 'Listening to the speech'));
       report(0.92, 'Finding pauses, fillers and retakes');
-      const a = analyse(heard.words, media.duration, heard.language);
+      // Word edges are moved to quiet moments in the sound, so a cut on a word never clips the word next to it.
+      const words = snapWords(heard.words, await envelopeOf(wav));
+      const a = analyse(words, media.duration, heard.language);
       transcript = { engine: heard.engine, language: heard.language, words: a.words, silences: a.silences };
       takeGroups = a.takeGroups;
     } catch (err) {

@@ -1,15 +1,15 @@
 # Progress
 
-**Build: 32% done, 68% pending**
+**Build: 35% done, 65% pending**
 
-Updated 25 Dec 2026, 3:11 pm India time.
+Updated 25 Dec 2026, 3:56 pm India time.
 
-## Stage 1: the editor core (60%)
+## Stage 1: the editor core (66%)
 
 | Card | State |
 |---|---|
 | 1.1 Foundations: the project document and editing rules | Checked |
-| 1.2 Server: upload, light copy, waveform, thumbnails | Built, to be checked |
+| 1.2 Server: upload, light copy, waveform, thumbnails | Checked |
 | 1.3 Speech to text on this Mac, with word timings | Built, to be checked |
 | 1.4 Find fillers, silences and retakes | Built, to be checked |
 | 1.5 App shell and Home: drop a video, your videos | Built, to be checked |
@@ -19,7 +19,7 @@ Updated 25 Dec 2026, 3:11 pm India time.
 | 1.9 One click: remove fillers, shorten silences, keep best takes | Built, to be checked |
 | 1.10 Timeline by hand: zoom, split, trim, snap | Built, to be checked |
 | 1.11 Captions: three styles on the video | Built, to be checked |
-| 1.12 Export: the finished video file, cuts and captions included | Built, to be checked |
+| 1.12 Export: the finished video file, cuts and captions included | Checked |
 | 1.13 Saving: autosave, reopen, delete | Built, to be checked |
 | 1.14 Stage 1 test: one video from upload to finished file | Being built |
 

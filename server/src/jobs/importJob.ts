@@ -3,7 +3,7 @@ import type { Job, Media, Project } from '@bmv/shared';
 import { mediaPath, projectDir } from '../config';
 import { PlainError } from '../errors';
 import { makeProxy, makeThumbs, makeWaveform } from '../media/derive';
-import { probe } from '../media/probe';
+import { probe, probeSource } from '../media/probe';
 import { POSTER, failed, readProject, updateProject, writeProject } from '../store/projects';
 import { listen } from './listen';
 import { enqueue, type Report } from './queue';
@@ -23,11 +23,17 @@ async function run(id: string, sourceName: string, originalName: string, report:
   const file = (name: string) => path.join(dir, name);
 
   report(0.01, 'Reading the video');
-  const info = await probe(source);
+  const { info, hdr } = await probeSource(source);
+
 
   report(0.03, 'Making a light copy');
   await step('A light copy of this video could not be made. The file may be damaged.', () =>
-    makeProxy(source, file('proxy.mp4'), info, f => report(0.03 + f * 0.47)));
+    makeProxy(source, file('proxy.mp4'), info, f => report(0.03 + f * 0.47), hdr));
+
+  // Some files say they are longer than they are (seen: a second too long). The light copy holds what is really there,
+  // and it is what the browser plays, so its length is the video's length.
+  const real = await step('A light copy of this video could not be made. The file may be damaged.', () => probe(file('proxy.mp4')));
+  if (Math.abs(real.duration - info.duration) > 0.05) info.duration = real.duration;
 
   report(0.5, 'Drawing the sound');
   await step('The sound of this video could not be read.', () => makeWaveform(source, file('waveform.json'), info.hasAudio));

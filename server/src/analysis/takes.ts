@@ -71,13 +71,29 @@ class Script {
     return i;
   }
 
-  /** True when the words from token b say again what was started at token a. */
+  /**
+   * True when the speaker gave up on the words that end just before token b: they stop on a hanging word ("and", "the"),
+   * or a filler follows, or they stop for a moment with no comma or full stop written.
+   * A sentence that was finished, or a clause closed with a comma, was not given up on.
+   */
+  brokeOff(b: number): boolean {
+    const last = this.tokens[b - 1]!, next = this.tokens[b]!;
+    const word = this.words[last.i]!;
+    if (DANGLERS.has(last.t)) return true;
+    for (let i = last.i + 1; i < next.i; i++) if (this.words[i]!.kind === 'filler') return true;
+    return !endsPhrase(word.text) && this.words[next.i]!.start - word.end >= HEARD_PAUSE;
+  }
+
+  /**
+   * True when the words from token b say again what was started at token a.
+   * Speakers often open two sentences the same way on purpose ("We have the ..., we have the ..."); that is not a retake.
+   * So the same opening counts only when the first go was all opening, was given up on, or the two say nearly the same.
+   */
   isRestart(a: number, b: number): boolean {
     const same = this.sameOpening(a, b);
     const first = this.text(a, b);
     if (same >= ANCHOR && this.couldRestart(b)) {
-      const droppedHalfWay = !this.startsSentence(b);
-      if (same >= 5 || same === first.length || droppedHalfWay || similarity(first, this.text(b, b + first.length)) >= ALIKE) return true;
+      if (same === first.length || this.brokeOff(b) || similarity(first, this.text(b, b + first.length)) >= ALIKE) return true;
     }
     const sentence = this.sentenceEnd(a);
     return sentence === b && first.length >= ANCHOR && similarity(first, this.text(b, this.sentenceEnd(b))) >= ALIKE;

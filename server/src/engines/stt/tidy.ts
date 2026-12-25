@@ -13,8 +13,15 @@ export function tidyWords(raw: { text: string; start: number | null; end: number
   const out: SttWord[] = [];
   for (const r of raw) {
     const text = r.text.trim();
-    if (!text || r.start === null) continue;
+    // "[Music]", "(applause)", "[BLANK_AUDIO]" and notes are the model describing a sound, not words that were said.
+    if (!text || r.start === null || /^[\[(][^\])]*[\])][.,]?$/.test(text) || /[♪♫]/.test(text)) continue;
     const prev = out[out.length - 1];
+    // The model sometimes splits "full-time" into "full" and "-time", "6,000" into "6" and ",000", "0.2%" into three. Each is one word.
+    if (prev && /^[-.,%:;!?]/u.test(text) && r.start - prev.end < 0.3) {
+      prev.text += text;
+      prev.end = round(Math.max(prev.end, Math.min(duration, r.end ?? prev.end)));
+      continue;
+    }
     let start = Math.max(r.start, prev?.start ?? 0);
     let end = Math.min(duration, r.end ?? start + longest(text));
     if (end - start > longest(text)) start = end - longest(text);

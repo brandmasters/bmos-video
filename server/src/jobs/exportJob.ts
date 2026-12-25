@@ -9,7 +9,9 @@ import { captionFonts } from '../export/fonts';
 import { frameOf, frameRanges, rateOf } from '../export/frame';
 import { buildGraph } from '../export/graph';
 import { lookToFfmpeg } from '../export/look';
+import { hdrScaleOptions, sdrFilters } from '../media/colour';
 import { ffmpeg } from '../media/ffmpeg';
+import { probeSource } from '../media/probe';
 import { readLibrary } from '../store/library';
 import { readProject, writeProject } from '../store/projects';
 import { enqueue, type Report } from './queue';
@@ -34,7 +36,9 @@ async function run(id: string, report: Report): Promise<void> {
     await fs.writeFile(path.join(dir, 'captions.ass'), buildAss(captionCues(p), p.captions.style, frame, await captionFonts()));
     captions = { file: 'captions.ass', fontsDir: path.relative(dir, config.fontsDir).split(path.sep).join('/') };
   }
-  const graph = buildGraph({ ranges, rate, hasAudio: media.hasAudio, frame, look: lookToFfmpeg(p.look, (await readLibrary()).looks), captions });
+  const { hdr } = await probeSource(path.join(config.mediaDir, media.file));
+  const sdr = hdr ? { scale: hdrScaleOptions(hdr), filters: await sdrFilters(hdr, dir) } : undefined;
+  const graph = buildGraph({ sdr, ranges, rate, hasAudio: media.hasAudio, frame, look: lookToFfmpeg(p.look, (await readLibrary()).looks), captions });
   await fs.writeFile(path.join(dir, 'export.filter'), graph.text);
 
   const old = (await fs.readdir(dir)).filter(f => EXPORT_NAME.test(f));
@@ -44,7 +48,7 @@ async function run(id: string, report: Report): Promise<void> {
     await ffmpeg([
       '-i', path.basename(media.file), '-filter_complex_script', 'export.filter', '-map', graph.video, ...(graph.audio ? ['-map', graph.audio] : []),
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-r', rate.text,
-      ...(graph.audio ? ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : []),
+      ...(graph.audio ? ['-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-ac', '2'] : []),
       '-movflags', '+faststart', name,
     ], { cwd: dir, seconds, onProgress: f => report(0.02 + f * 0.97) });
   } catch (err) {

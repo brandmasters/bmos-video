@@ -22,8 +22,11 @@ function say(script: string): TimedWord[] {
 const fillersIn = (script: string) => { const w = say(script); const f = markFillers(w); return w.filter((_, i) => f[i]).map(x => x.text); };
 
 describe('fillers', () => {
-  it('marks um, uh, basically and actually anywhere', () => {
-    expect(fillersIn('We um ship uh every week. Basically it actually works.')).toEqual(['um', 'uh', 'Basically', 'actually']);
+  it('marks um and uh anywhere', () => {
+    expect(fillersIn('We um ship uh every week.')).toEqual(['um', 'uh']);
+  });
+  it('marks "basically" and "actually" only when they stand alone', () => {
+    expect(fillersIn('Basically, it works. It is, actually, fine. It is actually quite rare to see what actually happened.')).toEqual(['Basically,', 'actually,']);
   });
   it('marks "like" only when it stands alone', () => {
     expect(fillersIn('It was, like, hard. I like apples and people like us.')).toEqual(['like,']);
@@ -91,6 +94,22 @@ describe('retakes', () => {
   it('leaves ordinary speech alone, even when sentences open the same way', () => {
     const a = analyse(say('We need to pick one buyer. We need to name one problem. Then write one post. A lot of people skip this and lose a lot of time.'), 20);
     expect(a.takeGroups).toEqual([]);
+  });
+
+  it('does not take sentences that open the same way on purpose for retakes (seen on a real 19-minute talk)', () => {
+    for (const talk of [
+      'You do not have to wonder. We have the technology even in the most inexpensive cell phones, we have the ability to view video. The problem is culture.',
+      "It is hard. There's still a lot of conversions back and forth. There's still a lot of technical knowledge you need to understand bit rates. So we wait.",
+      'I have a dream that one day this nation will rise up. I have a dream that one day on the red hills former enemies will sit down together.',
+    ]) expect(analyse(say(talk), 60).takeGroups).toEqual([]);
+  });
+
+  it('still finds a start that was given up on', () => {
+    const a = analyse(say('It is easy now. I think the [1.2] I think the most important thing is the phone in your pocket. Use it.'), 30);
+    expect(a.takeGroups).toHaveLength(1);
+    expect(a.takeGroups[0]!.takes.map(t => t.wordIds.length)).toEqual([3, 12]);
+    const b = analyse(say('We want to make it so that and [0.4] we want to make it simple for everyone. Then ship.'), 30);
+    expect(b.takeGroups).toHaveLength(1);
   });
 
   it('cuts nothing and numbers every word', () => {

@@ -10,6 +10,8 @@ export interface GraphPlan {
   look: string[];
   /** Captions file and fonts folder, as paths ffmpeg can read from its working folder. Null for no captions. */
   captions: { file: string; fontsDir: string } | null;
+  /** For a bright-range (HDR) source: an addition to the `scale` filter, and the filters that follow it. From `media/colour`. */
+  sdr?: { scale: string; filters: string[] };
 }
 
 export interface Graph { text: string; video: string; audio: string | null }
@@ -28,7 +30,8 @@ function cutStage(plan: GraphPlan): string[] {
   const lines = [`[0:v:0]fps=${rate.text}:start_time=0,setsar=1,split=${n}${list('vs')}`];
   ranges.forEach((r, i) => lines.push(`[vs${i}]trim=start_frame=${r.from}:end_frame=${r.to},setpts=PTS-STARTPTS[v${i}]`));
   if (plan.hasAudio) {
-    lines.push(`[0:a:0]aresample=48000,asplit=${n}${list('as')}`);
+    // Sound is made stereo here (a phone's mono, a camera's 5.1) and starts at the same instant as the picture.
+    lines.push(`[0:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=${n}${list('as')}`);
     ranges.forEach((r, i) => {
       const seconds = (r.to - r.from) / rate.fps;
       const fades = n > 1 ? `,afade=t=in:d=0.004,afade=t=out:st=${n6(seconds - 0.004)}:d=0.004` : '';
@@ -44,7 +47,7 @@ function cutStage(plan: GraphPlan): string[] {
 function pictureStages(plan: GraphPlan): string[][] {
   const { frame } = plan;
   return [
-    [...(frame.crop ? [`crop=${frame.crop.width}:${frame.crop.height}`] : []), `scale=${frame.width}:${frame.height}:flags=lanczos`],
+    [...(frame.crop ? [`crop=${frame.crop.width}:${frame.crop.height}`] : []), `scale=${frame.width}:${frame.height}:flags=lanczos${plan.sdr?.scale ?? ''}`, ...(plan.sdr?.filters ?? [])],
     plan.look,
     // Stage 2: graphics go here (intro card, name title, logo: `overlay` of pictures made from the same templates as the preview).
     plan.captions ? [`subtitles=${plan.captions.file}:fontsdir=${plan.captions.fontsDir}`] : [],
