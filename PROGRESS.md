@@ -1,26 +1,26 @@
 # Progress
 
-**Build: 3% done, 97% pending**
+**Build: 11% done, 89% pending**
 
-Updated 25 Dec 2026, 1:48 pm India time.
+Updated 25 Dec 2026, 1:50 pm India time.
 
-## Stage 1: the editor core (7%)
+## Stage 1: the editor core (24%)
 
 | Card | State |
 |---|---|
 | 1.1 Foundations: the project document and editing rules | Checked |
-| 1.2 Server: upload, light copy, waveform, thumbnails | Not started |
-| 1.3 Speech to text on this Mac, with word timings | Not started |
-| 1.4 Find fillers, silences and retakes | Not started |
-| 1.5 App shell and Home: drop a video, your videos | Not started |
-| 1.6 Editor frame: step rail, video, bench, timeline | Not started |
-| 1.7 Player: plays the cut video, playhead and words in step | Not started |
-| 1.8 Script editing: select, cut, put back, undo and redo | Not started |
-| 1.9 One click: remove fillers, shorten silences, keep best takes | Not started |
-| 1.10 Timeline by hand: zoom, split, trim, snap | Not started |
-| 1.11 Captions: three styles on the video | Not started |
-| 1.12 Export: the finished video file, cuts and captions included | Not started |
-| 1.13 Saving: autosave, reopen, delete | Not started |
+| 1.2 Server: upload, light copy, waveform, thumbnails | Being built |
+| 1.3 Speech to text on this Mac, with word timings | Being built |
+| 1.4 Find fillers, silences and retakes | Being built |
+| 1.5 App shell and Home: drop a video, your videos | Being built |
+| 1.6 Editor frame: step rail, video, bench, timeline | Being built |
+| 1.7 Player: plays the cut video, playhead and words in step | Being built |
+| 1.8 Script editing: select, cut, put back, undo and redo | Being built |
+| 1.9 One click: remove fillers, shorten silences, keep best takes | Being built |
+| 1.10 Timeline by hand: zoom, split, trim, snap | Being built |
+| 1.11 Captions: three styles on the video | Being built |
+| 1.12 Export: the finished video file, cuts and captions included | Being built |
+| 1.13 Saving: autosave, reopen, delete | Being built |
 | 1.14 Stage 1 test: one video from upload to finished file | Not started |
 
 ## Stage 2: the hands-on feel (0%)
