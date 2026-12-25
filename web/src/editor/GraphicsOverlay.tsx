@@ -8,7 +8,7 @@ import { chooseGraphic } from './graphicActions';
 const ORDER = { logo: 0, title: 1, intro: 2 } as const;
 
 /** The brand graphics over the video, each shown while the playhead is inside its time on the finished cut. */
-export function GraphicsOverlay({ project, step }: { project: Project; step: StepKey }) {
+export function GraphicsOverlay({ project, step, shape }: { project: Project; step: StepKey; shape?: string }) {
   const { source, out } = projectDurations(project);
   const brand = useLibrary(s => s.brand);
   const picked = useEditor(s => s.graphic);
@@ -22,7 +22,7 @@ export function GraphicsOverlay({ project, step }: { project: Project; step: Ste
   // The intro card is drawn last, so it covers the logo and the title while it is up.
   const graphics = [...project.graphics].sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
   return (
-    <GraphicsFrame>
+    <GraphicsFrame shape={shape}>
       {graphics.map(g => (
         <GraphicView
           key={g.id} graphic={g} brand={brand} on={on.has(g.id)} selected={editing && picked === g.id}

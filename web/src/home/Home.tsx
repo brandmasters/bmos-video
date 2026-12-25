@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, type Upload } from '../api';
 import { Pill } from '../components/parts';
-import { refreshProjects, useHome } from '../state/home';
+import { filterOf, refreshProjects, setFilter, useHome, type HomeFilter } from '../state/home';
 import { useJobs } from '../state/jobs';
 import { useLibrary } from '../state/library';
 import { showToast } from '../state/toast';
@@ -14,12 +14,22 @@ function useProjectList() {
   // A finished job changes a card's status, so the list is read again.
   const finished = useJobs(s => Object.values(s.jobs).filter(j => j.state === 'done' || j.state === 'failed').length);
   useEffect(() => { void refreshProjects(); }, [tick, finished]);
-  const { projects, failed, leaving } = useHome();
-  return { projects: projects?.filter(p => !leaving.includes(p.id)) ?? null, failed };
+  const { projects, failed, leaving, filter } = useHome();
+  return { projects: projects?.filter(p => !leaving.includes(p.id)) ?? null, failed, filter };
 }
 
+const FILTERS: { id: HomeFilter; name: string; none: string }[] = [
+  { id: 'all', name: 'All', none: '' },
+  { id: 'editing-itself', name: 'Editing itself', none: 'No video is editing itself right now.' },
+  { id: 'needs-you', name: 'Needs you', none: 'Nothing needs you right now.' },
+  { id: 'scheduled', name: 'Scheduled', none: 'No video is scheduled yet. A video is scheduled when it is approved.' },
+  { id: 'posted', name: 'Posted', none: 'No video has been posted yet.' },
+];
+
 function YourVideos() {
-  const { projects, failed } = useProjectList();
+  const { projects, failed, filter } = useProjectList();
+  const count = (id: HomeFilter) => projects?.filter(p => id === 'all' || filterOf(p.status) === id).length ?? 0;
+  const shown = projects?.filter(p => filter === 'all' || filterOf(p.status) === filter) ?? [];
   const [making, setMaking] = useState(false);
   const needs = projects?.filter(p => p.status === 'needs-you').length ?? 0;
 
@@ -37,7 +47,18 @@ function YourVideos() {
 
   return (
     <>
-      <h2 className="ve-h2">Your videos {needs > 0 && <Pill tone="orange">{needs === 1 ? '1 needs you' : `${needs} need you`}</Pill>}</h2>
+      <div className="ve-h2row">
+        <h2 className="ve-h2">Your videos {needs > 0 && <Pill tone="orange">{needs === 1 ? '1 needs you' : `${needs} need you`}</Pill>}</h2>
+        {projects && projects.length > 0 && (
+          <div className="ve-chips ve-filters" role="group" aria-label="Show">
+            {FILTERS.map(f => (
+              <button key={f.id} className="ve-chip ve-chip--f" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.name}<span className="ve-num">{count(f.id)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {projects === null && !failed && <p className="ve-sub ve-quiet">Looking for your videos</p>}
       {projects === null && failed && (
         <div className="ve-card ve-empty">
@@ -53,7 +74,13 @@ function YourVideos() {
           <button className="ve-btn" disabled={making} onClick={() => void trySample()}>{making ? 'Getting the sample ready' : 'Try the sample video'}</button>
         </div>
       )}
-      {projects && projects.length > 0 && <div className="ve-vids">{projects.map(p => <VideoCard key={p.id} project={p} />)}</div>}
+      {shown.length > 0 && <div className="ve-vids">{shown.map(p => <VideoCard key={p.id} project={p} />)}</div>}
+      {projects && projects.length > 0 && shown.length === 0 && (
+        <div className="ve-card ve-empty ve-empty--f">
+          <p>{FILTERS.find(f => f.id === filter)?.none}</p>
+          <button className="ve-btn" onClick={() => setFilter('all')}>Show all videos</button>
+        </div>
+      )}
     </>
   );
 }
@@ -76,7 +103,7 @@ export function Home() {
     try {
       await upload.current.done;
       setFile(null);
-      showToast('Your video is in. It is getting ready below.');
+      showToast(workflow ? `Your video is in. ${workflow.name} is editing it below.` : 'Your video is in. It is getting ready below.');
       await refreshProjects();
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) showToast('The video did not arrive. Check that the editor is running, then try again.');
@@ -103,7 +130,7 @@ export function Home() {
               <button className="ve-btn ve-btn--ink ve-btn--l" disabled={progress !== null} onClick={() => void start()}>
                 {file && workflow ? `Edit it with ${workflow.name}` : 'Choose a video'}
               </button>
-              <span>{file ? 'The workflow is kept with the video.' : 'Cut and captions work today.'}</span>
+              <span>{file ? 'It comes back to you for a yes.' : workflow ? `${workflow.steps.filter(x => x.on).length} steps, then it comes back to you.` : 'Save a workflow first.'}</span>
             </div>
           </div>
         </div>

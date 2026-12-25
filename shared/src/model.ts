@@ -224,6 +224,15 @@ export interface StepState {
 
 export type ProjectStatus = 'importing' | 'editing-itself' | 'needs-you' | 'scheduled' | 'posted' | 'draft' | 'failed';
 
+/** One finished file. There is at most one per shape. */
+export interface ExportFile {
+  /** Relative path in the media folder. */
+  file: string;
+  renderedAt: string;
+  /** Short side in pixels: 720, 1080 or 2160. */
+  height?: number;
+}
+
 export interface ExportSettings {
   /** "16:9" | "9:16" | "1:1" | "source" */
   aspect: string;
@@ -231,20 +240,70 @@ export interface ExportSettings {
   /** Relative path of the last rendered file, when there is one. */
   file?: string;
   renderedAt?: string;
+  /** Tall and square: where the kept part of the picture sits, 0 (left or top edge) to 1 (right or bottom edge). 0.5, the middle, when missing. See `cropRect` in `publish.ts`. */
+  cropX?: number;
+  cropY?: number;
+  /** "Keep the face centred". Until faces are followed, on means the middle of the picture and `cropX`/`cropY` are not used. */
+  followFace?: boolean;
+  /** The finished file for each shape that was made, keyed "16:9" | "9:16" | "1:1". Written by the server. */
+  files?: Record<string, ExportFile>;
+}
+
+/** One thing the approver asked to change, pinned to a moment of the finished video when they chose to. */
+export interface ApprovalNote {
+  id: Id;
+  text: string;
+  /** OUTPUT time in seconds. Missing when the note is about the whole video. */
+  tOut?: number;
 }
 
 export interface Approval {
   approver: string;
   state: 'not-sent' | 'sent' | 'approved' | 'changes-asked';
   note?: string;
+  /** When the state last changed. */
   at?: string;
+  /** Where the request goes: 'editor' | 'slack' | 'email' (`APPROVAL_PLACES`). */
+  via?: string;
+  /** The secret part of the approval page's address. Written by the server when the request is sent. */
+  token?: string;
+  sentAt?: string;
+  /** What the approver asked to change. Written by the server. */
+  notes?: ApprovalNote[];
+}
+
+/** One channel's post. Written by the server. */
+export interface SchedulePost {
+  channel: string;
+  state: 'scheduled' | 'posted' | 'failed';
+  /** ISO time it is due, or was posted. */
+  at?: string;
+  /** Failed: the plain reason, one sentence. */
+  error?: string;
+  /** Failed: what puts it right. connect = the channel needs connecting; export = the finished video is missing; retry = try the same post again. */
+  fix?: 'connect' | 'export' | 'retry';
+  /** Posted: where it can be seen. */
+  url?: string;
 }
 
 export interface Schedule {
   channel: string;
-  /** ISO time. */
+  /** ISO time. Written by the server when the video is approved. */
   at?: string;
   state: 'none' | 'scheduled' | 'posted' | 'failed';
+  /** Every channel it posts to. When missing, `channel` alone. */
+  channels?: string[];
+  /** 'approved' = as soon as it is approved; 'weekly' = the next `day` at `time`. */
+  when?: 'approved' | 'weekly';
+  /** 'mon'..'sun' */
+  day?: string;
+  /** 'HH:MM' */
+  time?: string;
+  /** The words that go with the post. Drafted from the transcript (`draftPostText`) until someone types their own. */
+  title?: string;
+  description?: string;
+  /** One entry per channel once the video is approved. Written by the server. */
+  posts?: SchedulePost[];
 }
 
 export interface Project {
@@ -255,6 +314,10 @@ export interface Project {
   updatedAt: string;
   status: ProjectStatus;
   workflowId?: Id;
+  /** A version made by Repurpose: the project it was made from. It shares that project's `media`. */
+  parentId?: Id;
+  /** A version made by Repurpose: the channel it is for, e.g. "Reels 9:16". */
+  channel?: string;
   speaker: { name: string; role?: string };
   media: Media | null;
   transcript: Transcript | null;
@@ -298,4 +361,14 @@ export interface Job {
   /** Plain words: "Making a light copy", "Listening to the speech". */
   label: string;
   error?: string;
+  /** Export jobs: the shape being made. */
+  aspect?: string;
+}
+
+/** A workflow step changed on a video: sent live while a video edits itself (`event: step`). */
+export interface StepEvent {
+  projectId: Id;
+  key: StepKey;
+  status: StepStatus;
+  summary: string;
 }

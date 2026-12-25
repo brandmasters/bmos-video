@@ -1,16 +1,18 @@
 import { create } from 'zustand';
 import type { Job } from '@bmv/shared';
 import { api } from '../api';
+import { noteStep } from './home';
 
 interface JobsState {
   /** The newest job of each kind for each project, keyed `projectId:kind`. */
   jobs: Record<string, Job>;
   /** Goes up whenever the server says a project changed, so lists know to refresh. */
   projectTick: number;
-  changedProject: string | null;
+  /** The tick at which each project last changed on the server. Kept per project, so two changes in one breath are both seen. */
+  changedAt: Record<string, number>;
 }
 
-export const useJobs = create<JobsState>(() => ({ jobs: {}, projectTick: 0, changedProject: null }));
+export const useJobs = create<JobsState>(() => ({ jobs: {}, projectTick: 0, changedAt: {} }));
 
 export const jobKey = (projectId: string, kind: Job['kind']) => `${projectId}:${kind}`;
 
@@ -30,6 +32,7 @@ export function useLiveJob(projectId: string): Job | undefined {
 export function startEvents(): void {
   api.events({
     onJob: noteJob,
-    onProject: p => useJobs.setState(s => ({ projectTick: s.projectTick + 1, changedProject: p.id })),
+    onStep: noteStep,
+    onProject: p => useJobs.setState(s => ({ projectTick: s.projectTick + 1, changedAt: { ...s.changedAt, [p.id]: s.projectTick + 1 } })),
   });
 }

@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { ApprovePage } from './approve/ApprovePage';
+import { Shortcuts } from './components/Shortcuts';
 import { Toast } from './components/Toast';
 import { TopBar } from './components/TopBar';
 import { Editor } from './editor/Editor';
@@ -11,6 +13,9 @@ export function App() {
   const editorId = route.name === 'editor' ? route.id : null;
   useEffect(() => { if (editorId) rememberProject(editorId); }, [editorId]);
 
+  // The approver's page stands alone: no editor around it, and it fits a phone.
+  if (route.name === 'approve') return <><ApprovePage id={route.id} token={route.token} /><Toast /></>;
+
   return (
     <div className="ve-app">
       <TopBar route={route} />
@@ -18,6 +23,7 @@ export function App() {
       {route.name === 'workflows' && <Workflows />}
       {route.name === 'editor' && <Editor id={route.id} step={route.step} />}
       <Toast />
+      <Shortcuts />
     </div>
   );
 }

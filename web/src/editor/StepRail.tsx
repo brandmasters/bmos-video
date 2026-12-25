@@ -10,6 +10,8 @@ function StateMark({ step }: { step: StepView }) {
     case 'needs': return <Icon name="dot" size={16} />;
     case 'review': return <Icon name="eye" size={15} />;
     case 'work': return <Icon name="dots" size={16} />;
+    case 'sched': return <Icon name="cal" size={14} />;
+    case 'failed': return <Icon name="warn" size={15} />;
     case 'wait': return <>{step.number}</>;
   }
 }

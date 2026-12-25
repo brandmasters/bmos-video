@@ -1,0 +1,36 @@
+/* ---------- the approver's page: one column on a phone, two on a laptop ---------- */
+.ve-ap{height:100vh;height:100dvh;overflow:auto;background:var(--canvas)}
+.ve-ap-top{height:52px;display:flex;align-items:center;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.ve-ap-top .ve-brand{padding-left:0}
+.ve-ap-main{max-width:1040px;margin:0 auto;padding:20px 16px 40px}
+.ve-ap-note{margin:18vh auto 0}
+.ve-ap-h1{font-size:28px;font-weight:700;letter-spacing:-.03em;line-height:1.15}
+.ve-ap-head .ve-sub{font-size:14px;margin-top:4px;overflow-wrap:anywhere}
+.ve-ap-grid{display:grid;gap:16px;margin-top:16px}
+.ve-ap-video{background:var(--night);border-radius:16px;overflow:hidden;display:grid;place-items:center;min-width:0}
+.ve-ap-video .ve-exp-video{display:block;width:100%;max-width:none;margin:0;border-radius:0}
+.ve-ap-grid[data-shape="9:16"] .ve-exp-video{width:auto;height:min(64vh,560px);max-width:100%}
+.ve-ap-grid[data-shape="1:1"] .ve-exp-video{width:min(100%,64vh)}
+.ve-ap-novideo{display:grid;justify-items:center;gap:10px;padding:48px 24px;color:var(--on-night-2);text-align:center;max-width:320px}
+.ve-ap-side{min-width:0;display:grid;gap:20px;align-content:start}
+.ve-ap .ve-when h4{overflow-wrap:anywhere}
+.ve-ap-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ve-ap-acts .ve-btn{flex:1 1 140px;justify-content:center;height:44px}
+.ve-ap-ask{border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:16px 18px}
+.ve-ap-h2{font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:10px}
+.ve-ap-ask .ve-notes{margin:0 0 10px}
+.ve-ap-ask textarea.ve-in{font-size:16px}
+.ve-ap-pin{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:8px}
+.ve-ap-pin .ve-hs{margin:0;font-size:12.5px;flex:1 1 150px}
+.ve-ap-done .ve-done{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 14px}
+.ve-ap-done .ve-done li{align-items:flex-start;padding:9px 0}
+.ve-ap-done .ve-done li>span:not(.ve-st){padding-top:1px}
+.ve-ap-done .ve-done b{padding-top:1px}
+@media(min-width:860px){
+  .ve-ap-top{padding:0 20px}
+  .ve-ap-main{padding:32px 24px 48px}
+  .ve-ap-grid{grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start;margin-top:20px}
+  .ve-ap-grid[data-shape="9:16"]{grid-template-columns:minmax(0,360px) minmax(0,440px);justify-content:center}
+  .ve-ap-grid[data-shape="1:1"]{grid-template-columns:minmax(0,520px) 380px}
+  .ve-ap-acts .ve-btn{flex:0 0 auto;height:40px}
+}

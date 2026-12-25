@@ -52,7 +52,10 @@ export function GraphicView({ graphic: g, brand, on, selected, onPick, assets = 
   );
 }
 
-/** The layer the graphics sit in: the size of the video, and the box their sizes are measured from. */
-export function GraphicsFrame({ children }: { children: ReactNode }) {
-  return <div className="ve-gfx">{children}</div>;
+/**
+ * The layer the graphics sit in: the size of the video, and the box their sizes are measured from.
+ * `shape` ("16:9" | "1:1" | "9:16") is the shape of the picture being made; square and tall draw everything larger (templates.css).
+ */
+export function GraphicsFrame({ children, shape }: { children: ReactNode; shape?: string }) {
+  return <div className="ve-gfx" data-shape={shape}>{children}</div>;
 }

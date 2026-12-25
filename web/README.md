@@ -32,7 +32,7 @@ The checks use Playwright. On a new computer, fetch its browsers once: `npx play
 | `npm run dev -w web` | Dev server on `127.0.0.1:4891`. `/api` and `/media` are passed on to the server on 4890. |
 | `npm run build -w web` | Type check, then build to `web/dist` (the server serves it). |
 | `npm run preview -w web` | Serves the built app on 4891. |
-| `npm test -w web` | The Playwright checks, in mock mode, in Chromium and WebKit at 1440×900 (and a pass at 1280×800). Starts its own dev server on 4899. `node tests/run.mjs webkit` runs one engine; `PART=first|sound|workflows` runs one part; `ONLY_DRIFT=1 PART=sound` runs only the music drift measurement. |
+| `npm test -w web` | The Playwright checks, in mock mode, in Chromium and WebKit at 1440×900 (and a pass at 1280×800). Starts its own dev server on 4899. `node tests/run.mjs webkit` runs one engine; `PART=first|sound|workflows|publish` runs one part (`publish` = export shapes, approval and the approver's page at 375×800, schedule, repurpose, Home's live cards, the shortcuts sheet; it lives in `tests/publish.mjs`); `ONLY_DRIFT=1 PART=sound` runs only the music drift measurement. |
 | `npm run test:live -w web` | A shorter pass against the real server (both dev servers must be running). It makes its own sample video, edits it, exports it, and removes it. |
 | `npx tsc -p web --noEmit` | Type check only (from the root). |
 
@@ -53,6 +53,7 @@ src/look/        The look on the video: one WebGL canvas over the video element 
 src/graphics/    The brand graphics as plain HTML and CSS (templates.tsx, templates.css), written so the export can render the same markup.
 src/audio/       Sound: where picked tracks are kept (audioStore.ts), decoding and waveforms (buffers.ts), the voice clean-up chain (voice.ts), and the mixer that plays music, effects and the cleaned voice in step with the video (mixer.ts).
 src/workflows/   The workflow builder (Workflows.tsx) and its drafts (state.ts).
+src/approve/     The approver's page: the finished video, what was done, Approve or Ask for changes.
 src/styles/      Plain CSS per module, every class prefixed `ve-`. Each file starts with the approved design's own rules; what the real app added is under "added for the real app".
 public/kit/      A copy of design/kit (tokens, fonts, logo).
 ```
@@ -62,7 +63,11 @@ Rules that matter here:
 - **Every edit is a function from `@bmv/shared`.** The app calls `cutWords`, `removeFillers`, `keepTake`, `cutRange`, `makeCaptionLines` and friends; it never re-implements one. All edits go through `apply()` in `src/state/editor.ts`: one new document, one step of undo history, one Undo toast.
 - **Times are source seconds** unless a name says `Out`.
 - **Saving:** the document is kept in the browser at once and sent to the server about a second after the last change. It leaves the browser only when the server has it. If the server's copy is newer (409), the app takes the server's parts (files, finished export) and saves again; no edit is dropped.
-- **Steps that are not built yet** (Schedule, Repurpose) open a bench that shows what is coming. Their list is `BUILT` in `src/lib/steps.ts`.
+- **Export, Approval, Schedule, Repurpose and the live Home cards run on a contract the server does not answer yet:** `docs/API-NEXT.md`. The mock (`src/api/mock/mockApi.ts`) follows it and `src/api/http.ts` calls it. Their pure rules are in `shared/src/publish.ts`.
+- **Some parts of the document are the server's** (finished files, approval state and notes, planned posts, status). The editor never writes them through `apply()`; it takes them with `adoptServer()` when a `project` event arrives. The list is `withServerParts` in shared.
+- **The approver's page** is `#/approve/<projectId>/<token>` (`src/approve/`). It loads none of the editor's state and is laid out for a phone first.
+- **Nothing connects yet.** `src/components/Connect.tsx` says what connecting will need and connects nothing; a post to a place that is not connected waits as "Scheduled". In the checks, `window.__bmvMock` (mock mode only) pretends a connection, a due time, a failed post or a server that does not answer.
+- **Keyboard shortcuts** are listed in `src/components/Shortcuts.tsx` (press `?`). Add a row there when you add a key.
 - **The look has one definition:** `shared/src/look.ts`. The shader in `src/look/renderer.ts` is that formula line for line and takes its numbers from `lookNumbers`; the look cards use `gradeRGBA`; the checks compare the canvas with `gradePixel`. Change them together. Without WebGL the look falls back to CSS filters (`localStorage['bmv:nogl'] = '1'` tries it).
 - **Correct the footage** measures a few frames once per video (`measureCorrection`) and keeps the numbers on `project.look.correction`, so the export can use the same ones.
 - **Graphics are in output time** (the finished cut); the timeline is drawn in source time. Editing rules for them are in `shared/src/graphics.ts`.

@@ -1,0 +1,145 @@
+/* ---------- export, approval, schedule, repurpose, and what Home and the top bar gained with them ---------- */
+
+/* the stage in the shape being made (Export step) */
+.ve-pic{position:absolute;inset:0}
+.ve-frame.is-crop .ve-pic{inset:auto;aspect-ratio:var(--src)}
+.ve-frame.is-crop[data-axis=x] .ve-pic{top:0;height:100%;left:calc(var(--cx)*100%);transform:translateX(calc(var(--cx)*-100%))}
+.ve-frame.is-crop[data-axis=y] .ve-pic{left:0;width:100%;top:calc(var(--cy)*100%);transform:translateY(calc(var(--cy)*-100%))}
+.ve-cropdrag{position:absolute;inset:0;cursor:grab;touch-action:none}
+.ve-cropdrag[data-dragging]{cursor:grabbing}
+.ve-cropdrag:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:8px}
+/* captions are sized against the picture's width, so a narrower picture draws them larger and higher */
+.ve-frame[data-shape="1:1"] .ve-cap{bottom:9%}
+.ve-frame[data-shape="1:1"] .ve-cap span{font-size:4.2cqw}
+.ve-frame[data-shape="1:1"] .ve-cap[data-style="2"] span{font-size:6cqw}
+.ve-frame[data-shape="9:16"] .ve-cap{left:6%;right:6%;bottom:15%}
+.ve-frame[data-shape="9:16"] .ve-cap span{font-size:5.6cqw}
+.ve-frame[data-shape="9:16"] .ve-cap[data-style="2"] span{font-size:8cqw}
+
+/* rail: a post that did not go out */
+[data-state=failed] .ve-st{background:var(--red-bg);color:var(--red-ink)}
+[data-state=failed] .ve-step-t i{color:var(--red-ink);font-weight:600}
+
+/* export */
+.ve-shape{position:relative;flex-wrap:wrap;transition:border-color .15s var(--ease)}
+.ve-shape:hover{border-color:var(--line-3)}
+.ve-shape.is-sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ve-shape-ic{width:36px;height:36px;border-radius:10px;background:var(--blue-soft);display:grid;place-items:center;flex:none}
+.ve-shape-ic i{display:block;border:1.75px solid var(--blue-ink);border-radius:3px;width:20px;height:11px}
+.ve-shape[data-shape="9:16"] .ve-shape-ic i{width:11px;height:20px}
+.ve-shape[data-shape="1:1"] .ve-shape-ic i{width:15px;height:15px}
+.ve-shape-pick{text-align:left;min-width:0}
+.ve-shape-pick:after{content:"";position:absolute;inset:0;border-radius:14px}
+.ve-shape-pick:focus-visible{outline:none}
+.ve-shape-pick:focus-visible:after{outline:2px solid var(--violet);outline-offset:2px}
+.ve-shape-pick:disabled{cursor:default}
+.ve-shape .ve-btn,.ve-shape .ve-exp-play{position:relative;z-index:1}
+.ve-shape .ve-exp-bar,.ve-shape .ve-exp-err,.ve-shape .ve-exp-play{flex:0 0 100%;margin-top:0}
+.ve-shape .ve-exp-bar{padding:2px 0 2px 48px}
+.ve-shape .ve-exp-err{padding-left:48px}
+.ve-exp-play{display:flex;justify-content:center;background:var(--night);border-radius:10px;overflow:hidden}
+.ve-exp-play .ve-exp-video{height:280px;width:auto;max-width:100%;margin:0;border-radius:0}
+.ve-two--export{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px;align-items:start}
+.ve-opt--flat{padding:10px 14px}
+.ve-frame-fits{margin:0;font-size:13px;line-height:36px}
+
+/* approval */
+.ve-two--approval{align-items:start}
+.ve-when.is-wait{background:var(--well)}
+.ve-when .ve-acts{flex-wrap:wrap}
+.ve-ap-link{display:block;width:100%;margin-top:12px;font-size:12.5px;color:var(--ink-2)}
+.ve-apwho{flex-wrap:wrap;gap:10px}
+.ve-apwho .ve-in{width:176px}
+.ve-in:disabled{background:var(--well);color:var(--ink-2)}
+.ve-face--none{background:var(--well);color:var(--ink-3)}
+.ve-ap-hint{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-top:10px}
+.ve-lab--row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-height:28px}
+.ve-lab--row .ve-link{margin-left:auto}
+.ve-conn{display:contents}
+.ve-lab--row .ve-pill{margin-left:auto}
+.ve-conn-needs{flex:0 0 100%;font-size:12.5px;font-weight:400;line-height:1.5;color:var(--ink-2);background:var(--well);border-radius:10px;padding:8px 12px}
+.ve-notes{display:grid;gap:6px;margin-top:12px}
+.ve-noteb{display:flex;align-items:baseline;gap:10px;width:100%;padding:8px 12px;border-radius:10px;background:var(--surface);border:1px solid var(--line);text-align:left;line-height:1.45}
+button.ve-noteb{transition:border-color .15s var(--ease)}
+button.ve-noteb:hover{border-color:var(--ink)}
+button.ve-noteb:focus-visible{border-radius:10px}
+.ve-noteb>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+.ve-notet{flex:none;display:inline-flex;align-items:center;gap:4px;min-width:46px;font-size:12.5px;font-weight:600;color:var(--ink-2)}
+.ve-note-x{flex:none;align-self:center;width:24px;height:24px;border-radius:6px;display:grid;place-items:center;color:var(--ink-2)}
+.ve-note-x:hover{background:var(--well);color:var(--ink)}
+.ve-shot--pic{background-color:#EADFCF;container-type:size}
+.ve-shot--pic i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max(100cqw,calc(100cqh*var(--tile,1.7778)));aspect-ratio:var(--tile,1.7778);background-repeat:no-repeat}
+.ve-slack-t{font-weight:600!important;display:block}
+.ve-slack-d{color:var(--ink-2);font-size:12px}
+.ve-sch-day .ve-in{width:136px}
+
+/* schedule */
+.ve-two--schedule{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.ve-chan{flex-wrap:wrap;padding:9px 12px;gap:8px 10px;border-radius:12px}
+.ve-chan+.ve-chan{margin-top:6px}
+.ve-chan .ve-conn-needs{margin-top:2px}
+.ve-sch-day{margin-top:10px}
+.ve-posts{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:2px 14px}
+.ve-post{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:46px}
+.ve-post:last-child{border:0}
+.ve-post>b{font-weight:600;flex:none;width:92px}
+.ve-post-w{flex:1;min-width:0;color:var(--ink-2);font-size:13px}
+.ve-post-n{flex:0 0 100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+.ve-post-n>span:first-child{flex:1;min-width:200px}
+.ve-post-n--bad>span:first-child{color:var(--red-ink)}
+.ve-posts-none{font-size:13px}
+.ve-post-title{display:block;width:100%;font-weight:600}
+.ve-post-desc{display:block;margin-top:8px}
+
+/* repurpose */
+.ve-repc{position:relative;align-items:flex-start}
+.ve-repc.is-on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ve-repc .ve-shot--pic{align-self:center}
+.ve-repc-t{flex:1;min-width:0;display:block}
+.ve-repc-pick{display:block;text-align:left}
+.ve-repc-pick:after{content:"";position:absolute;inset:0;border-radius:16px}
+.ve-repc-pick:focus-visible{outline:none}
+.ve-repc-pick:focus-visible:after{outline:2px solid var(--violet);outline-offset:2px}
+.ve-repc-pick:disabled{cursor:default}
+.ve-repc-m{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ve-repc-m .ve-btn,.ve-repc-m .ve-in{position:relative;z-index:1}
+.ve-in--s{height:28px;border-radius:8px;font-size:12.5px;padding:0 9px;max-width:100%}
+select.ve-in--s{padding-right:26px}
+
+/* home */
+.ve-h2row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:36px 0 12px;min-height:28px}
+.ve-h2row .ve-h2{margin:0}
+.ve-chip--f{height:28px;padding:0 11px;font-size:12.5px;gap:6px}
+.ve-chip--f span{color:var(--ink-3)}
+.ve-filters{gap:6px}
+.ve-vid-s{display:block;margin-top:10px;height:28px;line-height:28px;font-size:12.5px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ve-vid-s.has-btn{padding-right:76px}
+.ve-vid-go{position:absolute;right:14px;bottom:15px}
+.ve-vidw:hover .ve-vid-go{transform:translateY(-2px)}
+.ve-vid-ch{position:absolute;left:8px;bottom:8px;height:22px;padding:0 9px;border-radius:99px;background:#fff;color:var(--ink);font-size:11.5px;font-weight:600;display:flex;align-items:center}
+.ve-empty--f{padding:22px 24px}
+.ve-empty--f p{margin-bottom:8px}
+@media(max-height:820px){.ve-h2row{margin-top:24px}}
+
+/* top bar */
+.ve-keys{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink-2);transition:background .15s var(--ease),border-color .15s var(--ease)}
+.ve-keys:hover{background:var(--well);border-color:var(--line-3);color:var(--ink)}
+.ve-keys:focus-visible{border-radius:50%}
+
+/* keyboard shortcuts */
+.ve-sheet-w{position:fixed;inset:0;z-index:60;background:rgba(27,26,24,.32);display:grid;place-items:center;padding:24px}
+.ve-sheet{width:min(860px,100%);max-height:min(680px,100%);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 40px rgba(27,26,24,.16)}
+.ve-sheet-h{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 12px 24px;flex:none}
+.ve-sheet-h h2{font-size:24px;font-weight:700;letter-spacing:-.028em}
+.ve-sheet-b{overflow:auto;padding:0 24px 22px;columns:2;column-gap:32px}
+.ve-sheet-b section{break-inside:avoid;padding-top:12px}
+.ve-sheet-b h3{font-size:12.5px;font-weight:600;color:var(--ink);display:flex;align-items:baseline;gap:8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.ve-sheet-b h3 span{font-weight:400;color:var(--ink-2)}
+.ve-sheet-b dl{margin:0}
+.ve-sheet-b dl>div{display:flex;align-items:baseline;gap:12px;padding:5px 0}
+.ve-sheet-b dt{flex:none;width:132px;display:flex;gap:4px;flex-wrap:wrap}
+.ve-sheet-b dd{margin:0;font-size:13px;color:var(--ink-2);line-height:1.4}
+.ve-sheet-b .ve-kbd{font-family:inherit;min-width:20px;justify-content:center;height:20px}
+
+/* the toast never pushes anything: it floats, and on a narrow screen it wraps inside the screen */
+.ve-toast{max-width:calc(100vw - 24px)}

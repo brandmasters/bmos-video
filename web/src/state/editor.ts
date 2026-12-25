@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { commit, historyOf, redo, undo, type History, type Project, type Range, type StepKey } from '@bmv/shared';
+import { commit, historyOf, redo, sameServerParts, undo, withServerParts, type History, type Project, type Range, type StepKey } from '@bmv/shared';
 import { api } from '../api';
 import { reflowCaptions } from '../lib/captionLines';
 import { player } from '../player/player';
@@ -39,11 +39,6 @@ export const useEditor = create<EditorState>(() => blank);
 
 export const unsavedKey = (id: string) => `bmv:unsaved:${id}`;
 
-/** Parts of the document the server writes (import, export). They always come from the newest server copy. */
-function withServerParts(doc: Project, server: Project): Project {
-  return { ...doc, media: server.media, export: { ...doc.export, file: server.export.file, renderedAt: server.export.renderedAt }, status: server.status };
-}
-
 function unsavedCopy(id: string): Project | null {
   try {
     const raw = localStorage.getItem(unsavedKey(id));
@@ -65,13 +60,25 @@ export async function openProject(id: string): Promise<void> {
     return;
   }
   if (useEditor.getState().id !== id) return;
-  if (!server.media || server.status === 'importing') {
+  if (!server.media || server.status === 'importing' || server.status === 'editing-itself') {
     useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server });
     return;
   }
   const local = unsavedCopy(id);
   const present = local && local.updatedAt > server.updatedAt ? withServerParts(local, server) : server;
   useEditor.setState({ phase: 'ready', history: historyOf(present), saved: server });
+}
+
+/**
+ * A video that is still coming in, or editing itself, changed. While it is not ready the page only shows how far it is;
+ * once it is ready it opens.
+ */
+export async function recheckProject(id: string): Promise<void> {
+  let server: Project;
+  try { server = await api.getProject(id); } catch { return; }
+  if (useEditor.getState().id !== id) return;
+  if (!server.media || server.status === 'importing' || server.status === 'editing-itself') useEditor.setState({ phase: 'getting-ready', history: historyOf(server), saved: server });
+  else await reopenProject(id);
 }
 
 /** The video finished importing while its page was open. */
@@ -132,15 +139,13 @@ export const undoEdit = () => travel(undo);
 export const redoEdit = () => travel(redo);
 
 /**
- * The server changed its parts of the document (an export finished). No history step: it is not the user's edit.
+ * The server changed its parts of the document (an export finished, someone approved). No history step: it is not the user's edit.
  * `always` is for a refused save: even with nothing new to take, the document needs a fresh save time.
  */
 export function adoptServer(server: Project, always = false): void {
   const { history, id } = useEditor.getState();
   if (!history || id !== server.id) return;
-  const mine = history.present;
-  const same = mine.export.file === server.export.file && mine.export.renderedAt === server.export.renderedAt && mine.status === server.status;
-  if (same && !always) return;
+  if (sameServerParts(history.present, server) && !always) return;
   const present = { ...withServerParts(history.present, server), updatedAt: new Date().toISOString() };
   useEditor.setState({ history: { ...history, present } });
 }
@@ -161,4 +166,14 @@ export function useProject(): Project {
   const p = useEditor(s => s.history?.present);
   if (!p) throw new Error('No project is open');
   return p;
+}
+
+/** Reads the server's copy again and takes its parts. Called when the server says the open video changed. */
+export async function refreshFromServer(id: string): Promise<void> {
+  try {
+    const server = await api.getProject(id);
+    if (useEditor.getState().phase === 'ready') adoptServer(server);
+  } catch {
+    // The next change tries again.
+  }
 }

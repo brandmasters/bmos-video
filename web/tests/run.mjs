@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { createServer } from 'vite';
+import { publish } from './publish.mjs';
 import { sound } from './sound.mjs';
 import { workflows } from './workflows.mjs';
 
@@ -555,13 +556,14 @@ async function run(name, engine) {
   // ---- The steps that come next, export, approval ----
   for (const [i, key] of ['schedule', 'repurpose'].entries()) {
     await step(page, key);
-    check(await page.locator('.ve-bh .ve-h').count() === 1 && await page.locator('.ve-who', { hasText: 'Coming in the next stage' }).count() === 1, `${key} opens a finished "coming" bench`);
+    check(await page.locator('.ve-bh .ve-h').count() === 1 && await page.locator(`.ve-b[data-b=${key}]`).count() === 1, `${key} opens its own bench`);
+    await page.waitForTimeout(300);
     await shot(`14-${i + 1}-${key}`);
   }
   await step(page, 'export');
   await page.waitForFunction(() => !document.querySelector('.ve-toast.is-on'), null, { timeout: 9000 });
   await shot('15-export');
-  await page.getByRole('button', { name: 'Make the video' }).click();
+  await page.getByRole('button', { name: 'Make the wide video' }).click();
   await page.locator('.ve-exp-bar').waitFor();
   await shot('16-export-making');
   await page.getByRole('link', { name: 'Download' }).waitFor({ timeout: 15000 });
@@ -573,8 +575,9 @@ async function run(name, engine) {
   await page.locator('.ve-when').waitFor();
   check(/\/approval$/.test(page.url()), '"Review and approve" opens the Approval step');
   await shot('18-approval');
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  check((await doc(page)).approval.state === 'approved', 'Approve is kept in the document');
+  await page.getByRole('button', { name: 'Send for approval' }).click();
+  await page.locator('.ve-b[data-approval=sent]').waitFor();
+  check((await doc(page)).approval.state === 'sent', '"Send for approval" is kept with the video');
   await shot('19-approved');
 
   // ---- Saving and reload ----
@@ -583,7 +586,7 @@ async function run(name, engine) {
   await page.reload();
   await page.locator('.ve-when').waitFor();
   const afterReload = await doc(page);
-  check(afterReload.cuts.length === beforeReload.cuts.length && afterReload.captions.style === 'bold-pop' && afterReload.captions.lines[0].edited && afterReload.splits.length === 1 && afterReload.approval.state === 'approved', 'after a reload every edit is still there');
+  check(afterReload.cuts.length === beforeReload.cuts.length && afterReload.captions.style === 'bold-pop' && afterReload.captions.lines[0].edited && afterReload.splits.length === 1 && afterReload.approval.state === 'sent', 'after a reload every edit is still there');
   await step(page, 'cut');
   await page.locator('.ve-script .ve-w').first().waitFor();
   check(await page.locator('.ve-script .ve-w--f:not(.is-cut)').count() === 0, 'the fillers are still cut on screen after the reload');
@@ -638,7 +641,7 @@ async function run(name, engine) {
   await browser.close();
 }
 
-// `PART=first` runs the checks above, `PART=sound` the voice, music and sound effects checks, `PART=workflows` the builder's. Without it, all run.
+// `PART=first` runs the checks above, `PART=sound` the voice, music and sound effects checks, `PART=workflows` the builder's, `PART=publish` export shapes, approval, schedule, repurpose, Home's live cards and the shortcuts sheet. Without it, all run.
 const part = process.env.PART;
 let failed = false;
 for (const [name, engine] of engines) {
@@ -646,6 +649,7 @@ for (const [name, engine] of engines) {
     if (!part || part === 'first') await run(name, engine);
     if (!part || part === 'sound') await sound(name, engine, { base, shots, check, shared });
     if (!part || part === 'workflows') await workflows(name, engine, { base, shots, check, shared });
+    if (!part || part === 'publish') await publish(name, engine, { base, shots, check, shared });
   } catch (err) { failed = true; console.error(`  FAILED in ${name}: ${err.stack}`); }
 }
 await server.close();

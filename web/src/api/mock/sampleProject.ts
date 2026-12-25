@@ -103,3 +103,9 @@ export function sampleProject(id: string, title = 'Why nobody replies to your po
   const withGraphics = (['intro', 'title', 'logo'] as const).reduce((doc, kind) => setGraphicOn(doc, kind, true), made);
   return { ...withGraphics, updatedAt: made.updatedAt };
 }
+
+/** The sample as it arrives when a workflow is about to run on it: heard and marked, nothing done yet. */
+export function rawSample(id: string, title?: string, workflowId?: string): Project {
+  const p = sampleProject(id, title, workflowId);
+  return { ...p, look: { ...p.look, correct: false, lookId: 'none' }, graphics: [], captions: { ...p.captions, on: false }, approval: { approver: '', state: 'not-sent' } };
+}

@@ -5,6 +5,7 @@ import type { RailState } from '../../lib/steps';
 export function Who({ state, youSay = 'Changed by you' }: { state: RailState; youSay?: string }) {
   if (state === 'you') return <span className="ve-who"><YouFace small />{youSay}</span>;
   if (state === 'needs') return <span className="ve-who"><YouFace small />Waiting for you</span>;
-  if (state === 'done') return <span className="ve-who"><WorkflowFace />Done</span>;
+  if (state === 'done') return <span className="ve-who"><WorkflowFace />Done by the workflow</span>;
+  if (state === 'review') return <span className="ve-who"><WorkflowFace />Worth a look</span>;
   return null;
 }

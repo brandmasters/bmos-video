@@ -1,9 +1,10 @@
-import { clock, projectDurations } from '@bmv/shared';
+import { clock, projectDurations, whenShort } from '@bmv/shared';
 import { useEditor, type SaveState } from '../state/editor';
 import { go, lastProjectId, type Route } from '../state/router';
 import { useLibrary, useWorkflowName } from '../state/library';
 import { saveWorkflow, useWorkflows } from '../workflows/state';
 import { Icon, type IconName } from './Icon';
+import { openShortcuts } from './Shortcuts';
 import { Pill, WorkflowFace, YouFace } from './parts';
 
 const SAVE: Record<SaveState, { icon: IconName; text: string }> = {
@@ -29,11 +30,19 @@ function Crumb() {
 }
 
 function ReviewButton({ route }: { route: Extract<Route, { name: 'editor' }> }) {
-  const approval = useEditor(s => (s.phase === 'ready' ? s.history?.present.approval.state : undefined));
-  if (!approval) return null;
-  if (approval === 'approved') return <Pill tone="green" icon="tick">Approved</Pill>;
+  const approval = useEditor(s => (s.phase === 'ready' ? s.history?.present.approval : undefined));
+  const schedule = useEditor(s => (s.phase === 'ready' ? s.history?.present.schedule : undefined));
+  if (!approval || !schedule) return null;
+  if (approval.state === 'approved') {
+    if (schedule.state === 'posted') return <Pill tone="green" icon="tick">Posted</Pill>;
+    if (schedule.state === 'failed') return <Pill tone="red" icon="warn">A post did not go out</Pill>;
+    if (schedule.state === 'scheduled') return <Pill tone="violet" icon="cal">Scheduled{schedule.at ? ` · ${whenShort(new Date(schedule.at))}` : ''}</Pill>;
+    return <Pill tone="green" icon="tick">Approved</Pill>;
+  }
   if (route.step === 'approval') return null;
-  // One ink button per view: on the Export step the ink button is "Make the video".
+  const first = approval.approver.trim().split(/\s+/)[0];
+  if (approval.state === 'sent') return <button className="ve-btn" onClick={() => go({ ...route, step: 'approval' })}><Icon name="clock" size={14} />Waiting for {first || 'a yes'}</button>;
+  // One ink button per view: on the Export step the ink button makes the video.
   const ink = route.step !== 'export';
   return <button className={`ve-btn${ink ? ' ve-btn--ink' : ''}`} onClick={() => go({ ...route, step: 'approval' })}>Review and approve</button>;
 }
@@ -66,6 +75,7 @@ export function TopBar({ route }: { route: Route }) {
       <div className="ve-top-r">
         {route.name === 'editor' && <ReviewButton route={route} />}
         {route.name === 'workflows' && <SaveWorkflow />}
+        <button className="ve-keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (press ?)" onClick={openShortcuts}>?</button>
         <YouFace />
       </div>
     </header>
