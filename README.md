@@ -1,4 +1,4 @@
-# Brandmasters OS Video (working name)
+# Brandmasters Video Editor
 
 A web video editor: edit by text, edit by hand on a timeline, one-click colour looks, captions in any language, and saved workflows that edit a dropped video from start to finish and send it for approval.
 
