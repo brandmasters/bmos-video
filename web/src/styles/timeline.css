@@ -73,3 +73,18 @@ button.ve-clip--x:focus-visible{border-radius:3px;z-index:3}
 .ve-gclip:hover .ve-gedge:after,.ve-gclip.is-drag .ve-gedge:after{opacity:.55}
 .ve-gedge:hover:after{opacity:1!important}
 .ve-snapline--g{top:-96px}
+/* music track: the clip, its waveform, its name and its two ends */
+.ve-aclip{padding:0;overflow:hidden;touch-action:none;transition:border-color .15s var(--ease)}
+.ve-aclip.is-sel,.ve-sclip.is-sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ve-aclip:focus-visible,.ve-sclip:focus-visible{z-index:3}
+.ve-wave{position:absolute;top:0;height:26px;pointer-events:none}
+.ve-aclip-n{position:sticky;left:0;z-index:1;margin-left:3px;padding:1px 6px;border-radius:4px;background:var(--gold-soft);pointer-events:none;max-width:calc(100% - 12px);overflow:hidden;text-overflow:ellipsis}
+.ve-aedge{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;touch-action:none;z-index:2}
+.ve-aedge--l{left:-1px}.ve-aedge--r{right:-1px}
+.ve-aedge:after{content:"";position:absolute;top:3px;bottom:3px;left:2px;width:4px;border-radius:2px;background:var(--gold-ink);opacity:0;transition:opacity .15s var(--ease)}
+.ve-aclip:hover .ve-aedge:after,.ve-aclip.is-drag .ve-aedge:after{opacity:.55}
+.ve-aedge:hover:after{opacity:1!important}
+.ve-sclip{touch-action:none;transition:border-color .15s var(--ease)}
+.ve-sclip span{pointer-events:none}
+.ve-snapline--m{top:-144px}
+.ve-snapline--s{top:-176px}

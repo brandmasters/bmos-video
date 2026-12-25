@@ -132,7 +132,8 @@ export const mockApi: Api = {
     return job;
   },
 
-  getLibrary: async () => library,
+  // Like the server, the mock counts how many videos use each workflow.
+  getLibrary: async () => ({ ...library, workflows: library.workflows.map(w => ({ ...w, usedOn: read().filter(p => p.workflowId === w.id).length })) }),
   saveLibrary: async next => { library = next; localStorage.setItem(LIBRARY, JSON.stringify(next)); },
 
   events(handlers) {

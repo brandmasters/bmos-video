@@ -1,8 +1,8 @@
 # Progress
 
-**Build: 35% done, 65% pending**
+**Build: 39% done, 61% pending**
 
-Updated 25 Dec 2026, 3:56 pm India time.
+Updated 25 Dec 2026, 3:59 pm India time.
 
 ## Stage 1: the editor core (66%)
 
@@ -23,7 +23,7 @@ Updated 25 Dec 2026, 3:56 pm India time.
 | 1.13 Saving: autosave, reopen, delete | Built, to be checked |
 | 1.14 Stage 1 test: one video from upload to finished file | Being built |
 
-## Stage 2: the hands-on feel (16%)
+## Stage 2: the hands-on feel (20%)
 
 | Card | State |
 |---|---|
@@ -32,21 +32,21 @@ Updated 25 Dec 2026, 3:56 pm India time.
 | 2.3 Graphics: intro card, name title, logo | Being built |
 | 2.4 Music track with lowering under speech | Being built |
 | 2.5 Sound effects | Being built |
-| 2.6 Voice clean-up | Not started |
+| 2.6 Voice clean-up | Being built |
 | 2.7 Captions in other languages and mixed speech (needs a key) | Not started |
-| 2.8 Export per platform: wide, tall, square | Not started |
+| 2.8 Export per platform: wide, tall, square | Being built |
 | 2.9 Keyboard, polish and a full look-over against the design | Not started |
 
-## Stage 3: workflows (3%)
+## Stage 3: workflows (15%)
 
 | Card | State |
 |---|---|
-| 3.1 Workflow builder: ten steps, a choice in each | Being built |
+| 3.1 Workflow builder: ten steps, a choice in each | Built, to be checked |
 | 3.2 Workflow runner: a dropped video edits itself | Not started |
-| 3.3 Approval page: the video, what was done, yes or changes | Not started |
+| 3.3 Approval page: the video, what was done, yes or changes | Being built |
 | 3.4 Approval in Slack | Not started |
-| 3.5 Scheduling and posting, and the owner is told | Not started |
-| 3.6 Repurpose for another channel | Not started |
+| 3.5 Scheduling and posting, and the owner is told | Being built |
+| 3.6 Repurpose for another channel | Being built |
 | 3.7 Google Drive: drop a video in a folder | Not started |
 | 3.8 Final test: the whole product, start to finish | Not started |
 

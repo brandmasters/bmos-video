@@ -27,9 +27,13 @@ interface EditorState {
   split: number;
   /** The graphic chosen on the video, the timeline or the bench. */
   graphic: string | null;
+  /** The music or sound effect chosen on the timeline or the bench. */
+  clip: string | null;
+  /** Voice: which sound the preview plays while "Clean voice" is on. Not part of the document. */
+  listen: 'cleaned' | 'original';
 }
 
-const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {}, compare: true, split: 0.35, graphic: null };
+const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {}, compare: true, split: 0.35, graphic: null, clip: null, listen: 'cleaned' };
 
 export const useEditor = create<EditorState>(() => blank);
 
@@ -147,6 +151,8 @@ export const setZoom = (zoom: number) => useEditor.setState({ zoom });
 export const setCompare = (compare: boolean) => useEditor.setState({ compare });
 export const setSplit = (split: number) => useEditor.setState({ split: Math.min(0.96, Math.max(0.04, split)) });
 export const pickGraphic = (graphic: string | null) => useEditor.setState({ graphic });
+export const pickClip = (clip: string | null) => useEditor.setState({ clip });
+export const setListen = (listen: 'cleaned' | 'original') => useEditor.setState({ listen });
 export const toggleSnap = () => useEditor.setState(s => ({ snap: !s.snap }));
 export const toggleTakes = (groupId: string) => useEditor.setState(s => ({ openTakes: { ...s.openTakes, [groupId]: !s.openTakes[groupId] } }));
 

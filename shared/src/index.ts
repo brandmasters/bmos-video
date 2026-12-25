@@ -5,3 +5,6 @@ export * from './defaults';
 export * from './captions';
 export * from './look';
 export * from './graphics';
+export * from './audio';
+export * from './sfx';
+export * from './workflow';

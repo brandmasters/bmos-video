@@ -50,3 +50,17 @@ export const addLook = (look: SavedLook): void => keep({ looks: [...currentLooks
 export const renameLook = (id: string, name: string): void => keep({ looks: currentLooks().map(l => (l.id === id ? { ...l, name } : l)) });
 export const removeLook = (id: string): void => keep({ looks: currentLooks().filter(l => l.id !== id) });
 export const setBrand = (brand: Brand): void => keep({ brand });
+
+/** Replaces the workflows and waits for the server, so the screen can say whether they were kept. */
+export async function saveWorkflows(workflows: Workflow[]): Promise<boolean> {
+  const before = useLibrary.getState().workflows;
+  useLibrary.setState({ workflows });
+  const { looks, brand } = useLibrary.getState();
+  try {
+    await api.saveLibrary({ workflows, looks, brand });
+    return true;
+  } catch {
+    if (useLibrary.getState().workflows === workflows) useLibrary.setState({ workflows: before });
+    return false;
+  }
+}

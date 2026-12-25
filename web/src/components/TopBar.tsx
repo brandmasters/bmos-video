@@ -1,7 +1,8 @@
 import { clock, projectDurations } from '@bmv/shared';
 import { useEditor, type SaveState } from '../state/editor';
 import { go, lastProjectId, type Route } from '../state/router';
-import { useWorkflowName } from '../state/library';
+import { useLibrary, useWorkflowName } from '../state/library';
+import { saveWorkflow, useWorkflows } from '../workflows/state';
 import { Icon, type IconName } from './Icon';
 import { Pill, WorkflowFace, YouFace } from './parts';
 
@@ -37,6 +38,19 @@ function ReviewButton({ route }: { route: Extract<Route, { name: 'editor' }> }) 
   return <button className={`ve-btn${ink ? ' ve-btn--ink' : ''}`} onClick={() => go({ ...route, step: 'approval' })}>Review and approve</button>;
 }
 
+/** The Workflows screen's one ink button. It wakes up when the workflow on screen has changes to keep. */
+function SaveWorkflow() {
+  const first = useLibrary(s => s.workflows[0]?.id);
+  const picked = useWorkflows(s => s.picked) ?? first;
+  const dirty = useWorkflows(s => !!picked && !!s.drafts[picked]);
+  const saving = useWorkflows(s => s.saving);
+  return (
+    <button className="ve-btn ve-btn--ink" disabled={!dirty || saving} title={dirty ? undefined : 'Nothing new to save'} onClick={() => picked && void saveWorkflow(picked)}>
+      {saving ? 'Saving' : 'Save workflow'}
+    </button>
+  );
+}
+
 export function TopBar({ route }: { route: Route }) {
   const last = route.name === 'editor' ? route.id : lastProjectId();
   const tab = (name: Route['name']) => (route.name === name ? 'is-on' : undefined);
@@ -51,6 +65,7 @@ export function TopBar({ route }: { route: Route }) {
       {route.name === 'editor' && <Crumb />}
       <div className="ve-top-r">
         {route.name === 'editor' && <ReviewButton route={route} />}
+        {route.name === 'workflows' && <SaveWorkflow />}
         <YouFace />
       </div>
     </header>

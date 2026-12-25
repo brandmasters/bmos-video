@@ -59,7 +59,7 @@ function YourVideos() {
 }
 
 export function Home() {
-  const workflows = useLibrary(s => s.workflows).slice(0, 3);
+  const workflows = useLibrary(s => s.workflows);
   const [picked, setPicked] = useState(workflows[0]?.id ?? '');
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);

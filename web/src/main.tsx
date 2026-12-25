@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { startApi } from './api';
+import { isMock, startApi } from './api';
+import { mixer } from './audio/mixer';
 import { App } from './App';
 import { startAutosave } from './state/autosave';
 import { startEvents } from './state/jobs';
@@ -19,6 +20,7 @@ await startApi();
 startEvents();
 startAutosave();
 void loadLibrary();
+if (isMock || localStorage.getItem('bmv:audio-debug')) (window as unknown as { __bmvAudio: typeof mixer }).__bmvAudio = mixer;
 addEventListener('pagehide', settleToast);
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

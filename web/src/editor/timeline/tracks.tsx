@@ -25,8 +25,3 @@ export function CaptionTrack({ lines, view, on }: { lines: CaptionLine[]; view: 
     </div>
   );
 }
-
-/** A track whose step arrives in the next stage. */
-export function QuietTrack({ height, note }: { height: 44 | 28 | 22; note: string }) {
-  return <div className={`ve-tr ve-h${height}`}><span className="ve-tr-note">{note}</span></div>;
-}

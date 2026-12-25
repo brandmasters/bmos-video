@@ -7,7 +7,8 @@ import { redoEdit, setZoom, toggleSnap, undoEdit, useEditor } from '../../state/
 import { cutSelection, selectionState, splitAtPlayhead } from '../actions';
 import type { View } from './geometry';
 import { GraphicsTrack } from './GraphicsTrack';
-import { CaptionTrack, QuietTrack, Ruler } from './tracks';
+import { MusicTrack, SfxTrack } from './AudioTracks';
+import { CaptionTrack, Ruler } from './tracks';
 import { VideoTrack } from './VideoTrack';
 
 /** Left and right padding of the scrolling area (see .ve-tlscroll). */
@@ -163,8 +164,8 @@ export function Timeline({ project, step }: { project: Project; step: StepKey })
             {box.w > 0 && <VideoTrack project={project} view={view} snap={snap} timeAt={timeAt} />}
             <CaptionTrack lines={project.captions.lines} view={view} on={project.captions.on} />
             <GraphicsTrack project={project} view={view} snap={snap} onGraphicsStep={step === 'graphics'} timeAt={timeAt} />
-            <QuietTrack height={28} note="Music comes with the next stage" />
-            <QuietTrack height={22} note="Sound effects come with the next stage" />
+            <MusicTrack project={project} view={view} snap={snap} onMusicStep={step === 'music'} timeAt={timeAt} />
+            <SfxTrack project={project} view={view} snap={snap} onMusicStep={step === 'music'} timeAt={timeAt} />
             <div
               className="ve-ph" ref={head} role="slider" tabIndex={0} aria-label="Playhead" aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={0}
               onKeyDown={e => {

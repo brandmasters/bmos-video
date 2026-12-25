@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright';
 import { createServer } from 'vite';
+import { sound } from './sound.mjs';
+import { workflows } from './workflows.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const shots = join(here, 'shots');
@@ -551,7 +553,7 @@ async function run(name, engine) {
   await shot('13-captions-needs-key');
 
   // ---- The steps that come next, export, approval ----
-  for (const [i, key] of ['voice', 'music', 'schedule', 'repurpose'].entries()) {
+  for (const [i, key] of ['schedule', 'repurpose'].entries()) {
     await step(page, key);
     check(await page.locator('.ve-bh .ve-h').count() === 1 && await page.locator('.ve-who', { hasText: 'Coming in the next stage' }).count() === 1, `${key} opens a finished "coming" bench`);
     await shot(`14-${i + 1}-${key}`);
@@ -636,9 +638,15 @@ async function run(name, engine) {
   await browser.close();
 }
 
+// `PART=first` runs the checks above, `PART=sound` the voice, music and sound effects checks, `PART=workflows` the builder's. Without it, all run.
+const part = process.env.PART;
 let failed = false;
 for (const [name, engine] of engines) {
-  try { await run(name, engine); } catch (err) { failed = true; console.error(`  FAILED in ${name}: ${err.stack}`); }
+  try {
+    if (!part || part === 'first') await run(name, engine);
+    if (!part || part === 'sound') await sound(name, engine, { base, shots, check, shared });
+    if (!part || part === 'workflows') await workflows(name, engine, { base, shots, check, shared });
+  } catch (err) { failed = true; console.error(`  FAILED in ${name}: ${err.stack}`); }
 }
 await server.close();
 console.log(failed ? '\nSome checks failed.' : `\nAll checks passed in ${engines.map(e => e[0]).join(' and ')}.`);

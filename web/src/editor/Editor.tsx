@@ -11,7 +11,9 @@ import { ColourBench } from './benches/ColourBench';
 import { CutBench } from './benches/CutBench';
 import { ExportBench } from './benches/ExportBench';
 import { GraphicsBench } from './benches/GraphicsBench';
+import { MusicBench } from './benches/MusicBench';
 import { SoonBench } from './benches/SoonBench';
+import { VoiceBench } from './benches/VoiceBench';
 import { Stage } from './Stage';
 import { StepRail } from './StepRail';
 import { Timeline } from './timeline/Timeline';
@@ -20,6 +22,8 @@ import { useShortcuts } from './useShortcuts';
 function Bench({ project, step }: { project: Project; step: StepView }) {
   if (!BUILT.has(step.key)) return <SoonBench step={step} />;
   switch (step.key) {
+    case 'voice': return <VoiceBench project={project} step={step} />;
+    case 'music': return <MusicBench project={project} step={step} />;
     case 'colour': return <ColourBench project={project} step={step} />;
     case 'graphics': return <GraphicsBench project={project} step={step} />;
     case 'captions': return <CaptionsBench project={project} step={step} />;

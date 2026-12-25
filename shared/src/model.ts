@@ -142,6 +142,17 @@ export interface AudioClip {
   volume: number;
   /** Music only: lower under speech. */
   duck?: boolean;
+  /** Seconds the sound takes to come up at its start, and to go down at its end. */
+  fadeIn?: number;
+  fadeOut?: number;
+  /** Seconds into the file where the clip begins (the start was trimmed). */
+  offset?: number;
+  /** Music only: when the file is shorter than the clip, it starts again from its beginning. */
+  loop?: boolean;
+  /** Length of the file in seconds, when known. */
+  duration?: number;
+  /** Sound effects only: which built-in effect this is (`SfxId` in `sfx.ts`). */
+  sfx?: string;
 }
 
 export interface Look {

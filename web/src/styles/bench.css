@@ -110,3 +110,28 @@ a.ve-btn{text-decoration:none}
 .ve-corner button{transition:background .15s var(--ease),border-color .15s var(--ease)}
 .ve-corner button:hover{border-color:var(--ink-2)}
 .ve-corner button:focus-visible{border-radius:4px}
+
+/* voice, music and sound effects benches */
+.ve-opt-ic--green{background:var(--green-soft);color:var(--green-ink)}
+.ve-opt-ic--violet{background:var(--violet-soft);color:var(--violet-ink)}
+.ve-opt--drop{border-style:dashed;border-color:var(--line-3);transition:border-color .15s var(--ease),background .15s var(--ease)}
+.ve-opt--drop.is-over{border-color:var(--ink);background:var(--gold-bg)}
+.ve-opt--drop.is-missing{background:var(--orange-bg)}
+.ve-opt-t--fit{flex:0 1 auto;min-width:0}
+.ve-opt-t--fit b,.ve-opt-t--fit small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ve-tune--music{margin-top:14px;padding:0 2px}
+.ve-tune-v{font-weight:400;color:var(--ink-2);margin-left:4px}
+.ve-chip--sfx svg{color:var(--violet-ink)}
+.ve-chip--sfx:hover{background:var(--violet-bg);border-color:var(--violet-line)}
+.ve-sfx-add{align-items:center}
+.ve-sfx-hint,.ve-voice-hint{font-size:12.5px;margin:8px 0 10px}
+.ve-voice-hint{margin-bottom:0}
+.ve-range-s{width:84px;accent-color:var(--ink);flex:none}
+.ve-range-s:focus-visible{outline-offset:4px}
+.ve-btn--icon{width:28px;padding:0;justify-content:center;flex:none}
+.ve-does{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:4px 14px}
+.ve-does li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ve-does li:last-child{border:0}
+.ve-does b{font-weight:600;flex:none;width:190px}
+.ve-does li>span:not(.ve-st){color:var(--ink-2);font-size:13px;min-width:0}
+.ve-does .ve-st{width:22px;height:22px;background:var(--green-soft);color:var(--green-ink)}

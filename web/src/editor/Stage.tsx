@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { clock, projectDurations, sourceToOut, type Project, type StepKey } from '@bmv/shared';
 import { api } from '../api';
+import { mixer } from '../audio/mixer';
 import { Icon } from '../components/Icon';
 import { player, usePlaying, useTime } from '../player/player';
 import { LookLayer } from '../look/LookLayer';
@@ -25,6 +26,11 @@ export function Stage({ project, step }: { project: Project; step: StepKey }) {
 
   useEffect(() => player.attach(video.current!), []);
   useEffect(() => player.setCuts(project.cuts, source), [project.cuts, source]);
+  // Music, sound effects and the cleaned voice follow the video.
+  useEffect(() => mixer.mount(), []);
+  useEffect(() => mixer.setProject(project), [project]);
+  const listen = useEditor(s => s.listen);
+  useEffect(() => mixer.setListen(listen), [listen]);
 
   return (
     <section className="ve-stage" aria-label="Video preview">

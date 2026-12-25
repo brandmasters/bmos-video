@@ -1,15 +1,8 @@
-import { BUILT_IN_LOOKS, type Workflow } from '@bmv/shared';
-import { CAPTION_STYLES } from '../lib/captionStyles';
-
-/** "Warm studio · Clean line · Warm, light": the three choices people recognise a workflow by. */
-export function workflowLine(w: Workflow): string {
-  const choice = (key: string, field: string) => w.steps.find(s => s.key === key && s.on)?.choice[field];
-  const look = BUILT_IN_LOOKS.find(l => l.id === choice('colour', 'look'))?.name;
-  const style = CAPTION_STYLES[choice('captions', 'style') as keyof typeof CAPTION_STYLES];
-  return [look, style, choice('music', 'style')].filter(Boolean).join(' · ');
-}
+import { workflowLine, type Workflow } from '@bmv/shared';
+import { useLibrary } from '../state/library';
 
 export function WorkflowPicker({ workflows, picked, onPick }: { workflows: Workflow[]; picked: string; onPick(id: string): void }) {
+  const looks = useLibrary(s => s.looks);
   const move = (from: number, by: number) => {
     const next = workflows[(from + by + workflows.length) % workflows.length];
     if (!next) return;
@@ -28,7 +21,7 @@ export function WorkflowPicker({ workflows, picked, onPick }: { workflows: Workf
           }}
         >
           <span className="ve-radio" />
-          <span className="ve-wfc-t"><b>{w.name}</b><span>{workflowLine(w)}</span></span>
+          <span className="ve-wfc-t"><b>{w.name}</b><span>{workflowLine(w, { looks })}</span></span>
           <span className="ve-dots" title={`${w.steps.filter(s => s.on).length} steps`}>{w.steps.map(s => <i key={s.key} className={s.on ? 'g' : undefined} />)}</span>
         </button>
       ))}
