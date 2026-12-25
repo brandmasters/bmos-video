@@ -22,9 +22,14 @@ interface EditorState {
   zoom: number;
   snap: boolean;
   openTakes: Record<string, boolean>;
+  /** Colour: the before-and-after line is on the video, and where it stands (share of the width from the left). */
+  compare: boolean;
+  split: number;
+  /** The graphic chosen on the video, the timeline or the bench. */
+  graphic: string | null;
 }
 
-const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {} };
+const blank: EditorState = { id: null, phase: 'loading', history: null, saved: null, save: 'saved', sel: null, stretch: null, zoom: 1, snap: true, openTakes: {}, compare: true, split: 0.35, graphic: null };
 
 export const useEditor = create<EditorState>(() => blank);
 
@@ -79,16 +84,30 @@ export function closeProject(): void {
  * Every edit comes through here: one new document, one step of history, one Undo toast.
  * Caption lines follow the cuts, so they are laid out again in the same step.
  */
-export function apply(change: (p: Project) => Project, say?: string, step?: StepKey): boolean {
+export function apply(change: (p: Project) => Project, say?: string, step?: StepKey, run?: string): boolean {
   const { history } = useEditor.getState();
   if (!history) return false;
   let next = change(history.present);
   if (next === history.present) return false;
   if (next.cuts !== history.present.cuts) next = reflowCaptions(next);
   if (step) next = markChanged(next, step);
-  useEditor.setState({ history: commit(history, next), sel: null, stretch: null });
+  // A run of small changes to one thing (a slider being dragged, a title being typed) is one step of history.
+  const sameRun = !!run && lastRun?.key === run && lastRun.doc === history.present && performance.now() - lastRun.at < RUN_MS;
+  useEditor.setState({ history: sameRun ? { ...history, present: next, future: [] } : commit(history, next), sel: null, stretch: null });
+  lastRun = run ? { key: run, doc: next, at: performance.now() } : null;
   if (say) showToast(say, { label: 'Undo', run: undoEdit });
   return true;
+}
+
+const RUN_MS = 1200;
+let lastRun: { key: string; doc: Project; at: number } | null = null;
+
+/** Adds something the app worked out by itself (the measured correction). Not an edit: no history step, no toast. */
+export function amend(change: (p: Project) => Project): void {
+  const { history } = useEditor.getState();
+  if (!history) return;
+  const next = change(history.present);
+  if (next !== history.present) useEditor.setState({ history: { ...history, present: next } });
 }
 
 function markChanged(p: Project, key: StepKey): Project {
@@ -125,6 +144,9 @@ export function adoptServer(server: Project, always = false): void {
 export const setSel = (sel: WordSel | null) => useEditor.setState({ sel, stretch: null });
 export const setStretch = (stretch: Range | null) => useEditor.setState({ stretch, sel: null });
 export const setZoom = (zoom: number) => useEditor.setState({ zoom });
+export const setCompare = (compare: boolean) => useEditor.setState({ compare });
+export const setSplit = (split: number) => useEditor.setState({ split: Math.min(0.96, Math.max(0.04, split)) });
+export const pickGraphic = (graphic: string | null) => useEditor.setState({ graphic });
 export const toggleSnap = () => useEditor.setState(s => ({ snap: !s.snap }));
 export const toggleTakes = (groupId: string) => useEditor.setState(s => ({ openTakes: { ...s.openTakes, [groupId]: !s.openTakes[groupId] } }));
 

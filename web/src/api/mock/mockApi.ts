@@ -14,7 +14,13 @@ const jobs = new Map<string, Job>();
 // An import that a reload interrupted is finished here, so no mock video is left "getting ready" for ever.
 write(read().map(p => (p.status === 'importing' ? { ...p, status: 'needs-you' as const } : p)));
 
-let library: Library = { workflows: defaultWorkflows(), looks: [] };
+const LIBRARY = 'bmv:mock:library';
+/** The sample library: the three workflows, and one look saved by the team, as in the approved design. */
+const sampleLibrary = (): Library => ({
+  workflows: defaultWorkflows(),
+  looks: [{ id: 'look-brand', name: 'Brand look', by: 'the team', warmth: 0.06, contrast: 0.16, saturation: 0.35, tint: -0.04, fade: 0 }],
+});
+let library: Library = JSON.parse(localStorage.getItem(LIBRARY) ?? 'null') as Library | null ?? sampleLibrary();
 
 function tell(job: Job): void {
   jobs.set(job.id, job);
@@ -127,7 +133,7 @@ export const mockApi: Api = {
   },
 
   getLibrary: async () => library,
-  saveLibrary: async next => { library = next; },
+  saveLibrary: async next => { library = next; localStorage.setItem(LIBRARY, JSON.stringify(next)); },
 
   events(handlers) {
     listeners.add(handlers);

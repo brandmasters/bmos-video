@@ -47,3 +47,8 @@
 .ve-b{display:flex}
 .ve-frame{width:min(100cqw,calc(100cqh*var(--ar,1.7778)));aspect-ratio:var(--ar,1.7778)}
 .ve-video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;cursor:pointer}
+/* the look, drawn over the video */
+.ve-lookc{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+.ve-lookc[data-on]{display:block}
+.ve-split:focus-visible{outline-color:#fff;border-radius:14px}
+.ve-ba{pointer-events:none}

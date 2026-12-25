@@ -1,4 +1,4 @@
-import { emptyProject, type Project, type Silence, type Take, type Word } from '@bmv/shared';
+import { emptyProject, setGraphicOn, type Project, type Silence, type Take, type Word } from '@bmv/shared';
 import { reflowCaptions } from '../../lib/captionLines';
 
 /** The brief's sample script. [square brackets] are fillers, {s} is a long pause. */
@@ -81,7 +81,7 @@ export function sampleWaveform(perSecond = 50): { perSecond: number; peaks: numb
 /** The sample the way the server hands a video over after import: heard, marked, nothing cut yet. */
 export function sampleProject(id: string, title = 'Why nobody replies to your posts', workflowId = 'wf-linkedin'): Project {
   const p = emptyProject(id, title);
-  return reflowCaptions({
+  const made = reflowCaptions({
     ...p,
     status: 'needs-you',
     workflowId,
@@ -95,6 +95,11 @@ export function sampleProject(id: string, title = 'Why nobody replies to your po
     transcript: { engine: 'sample', language: 'en', words: SAMPLE.words, silences: SAMPLE.silences },
     takeGroups: [{ id: 'tg1', takes: SAMPLE.takes, keptTakeId: 'take3' }],
     captions: { on: true, style: 'clean-line', language: 'en', lines: [] },
+    // What the workflow does for colour: corrected, then Warm studio. The correction is measured when the video first opens.
+    look: { ...p.look, correct: true, lookId: 'warm-studio' },
     approval: { approver: 'Emma Clarke', state: 'not-sent' },
   });
+  // And for graphics: brand intro, name title and logo, with their usual times.
+  const withGraphics = (['intro', 'title', 'logo'] as const).reduce((doc, kind) => setGraphicOn(doc, kind, true), made);
+  return { ...withGraphics, updatedAt: made.updatedAt };
 }

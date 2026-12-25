@@ -36,6 +36,8 @@ The checks use Playwright. On a new computer, fetch its browsers once: `npx play
 | `npm run test:live -w web` | A shorter pass against the real server (both dev servers must be running). It makes its own sample video, edits it, exports it, and removes it. |
 | `npx tsc -p web --noEmit` | Type check only (from the root). |
 
+`node tests/fps.mjs <folder>` measures how fast the look is drawn on a 1080p clip (it needs `test1080.mp4` and `test1080.webm` in that folder; it is not part of `npm test`).
+
 Screenshots from the checks land in `web/tests/shots/` (not in git). Look at them next to the approved design.
 
 ## How it is put together
@@ -47,6 +49,8 @@ src/state/       Small stores: the open project and its undo history (editor.ts)
 src/player/      Plays the light copy and skips what was cut (a requestAnimationFrame loop over shared's removedRanges and skipTarget).
 src/home/        Home: the drop zone, the workflow choice, your videos.
 src/editor/      The editor: step rail, stage, benches (one per step), timeline.
+src/look/        The look on the video: one WebGL canvas over the video element (renderer.ts), the before-and-after line, the one-click correction.
+src/graphics/    The brand graphics as plain HTML and CSS (templates.tsx, templates.css), written so the export can render the same markup.
 src/workflows/   The workflows, to read.
 src/styles/      Plain CSS per module, every class prefixed `ve-`. Each file starts with the approved design's own rules; what the real app added is under "added for the real app".
 public/kit/      A copy of design/kit (tokens, fonts, logo).
@@ -57,4 +61,8 @@ Rules that matter here:
 - **Every edit is a function from `@bmv/shared`.** The app calls `cutWords`, `removeFillers`, `keepTake`, `cutRange`, `makeCaptionLines` and friends; it never re-implements one. All edits go through `apply()` in `src/state/editor.ts`: one new document, one step of undo history, one Undo toast.
 - **Times are source seconds** unless a name says `Out`.
 - **Saving:** the document is kept in the browser at once and sent to the server about a second after the last change. It leaves the browser only when the server has it. If the server's copy is newer (409), the app takes the server's parts (files, finished export) and saves again; no edit is dropped.
-- **Steps that are not built yet** (Voice, Colour, Graphics, Music, Schedule, Repurpose) open a bench that shows what is coming. Their list is `BUILT` in `src/lib/steps.ts`.
+- **Steps that are not built yet** (Voice, Music, Schedule, Repurpose) open a bench that shows what is coming. Their list is `BUILT` in `src/lib/steps.ts`.
+- **The look has one definition:** `shared/src/look.ts`. The shader in `src/look/renderer.ts` is that formula line for line and takes its numbers from `lookNumbers`; the look cards use `gradeRGBA`; the checks compare the canvas with `gradePixel`. Change them together. Without WebGL the look falls back to CSS filters (`localStorage['bmv:nogl'] = '1'` tries it).
+- **Correct the footage** measures a few frames once per video (`measureCorrection`) and keeps the numbers on `project.look.correction`, so the export can use the same ones.
+- **Graphics are in output time** (the finished cut); the timeline is drawn in source time. Editing rules for them are in `shared/src/graphics.ts`.
+- **Saved looks and the brand logo** live in the library (`src/state/library.ts`). The logo is also kept in this browser until the server keeps `brand` itself.

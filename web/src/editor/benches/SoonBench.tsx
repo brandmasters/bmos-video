@@ -3,7 +3,7 @@ import { Icon, type IconName } from '../../components/Icon';
 import { Pill, Switch, type Tone } from '../../components/parts';
 import type { StepView } from '../../lib/steps';
 
-type SoonKey = Exclude<StepKey, 'cut' | 'captions' | 'export' | 'approval'>;
+type SoonKey = Exclude<StepKey, 'cut' | 'colour' | 'graphics' | 'captions' | 'export' | 'approval'>;
 interface Row { icon: IconName; title: string; note: string }
 interface Soon { title: string; line: string; tone: Tone | 'mint'; rows: Row[]; pickLabel?: string; picks?: string[] }
 
@@ -15,19 +15,6 @@ const SOON: Record<SoonKey, Soon> = {
       { icon: 'duck', title: 'Lower room noise', note: 'Fan hum and street sound' },
       { icon: 'duck', title: 'Even out loudness', note: 'Quiet words up, loud words down' },
       { icon: 'duck', title: 'Soften mouth clicks', note: 'For close microphones' },
-    ],
-  },
-  colour: {
-    title: 'One-click colour', line: 'Correct the footage, then pick a look. Drag a line on the video to compare.', tone: 'gold',
-    rows: [{ icon: 'sun', title: 'Correct the footage', note: 'Brighter, warmer white, skin tones evened' }],
-    pickLabel: 'Looks', picks: ['Clean daylight', 'Warm studio', 'Soft film', 'Cool boardroom'],
-  },
-  graphics: {
-    title: 'Brand graphics', line: 'From your brand kit. Drag them on the timeline to move them.', tone: 'mint',
-    rows: [
-      { icon: 'film', title: 'Brand intro', note: 'Logo and the video’s title' },
-      { icon: 'type', title: 'Name title', note: 'Who is speaking, and their role' },
-      { icon: 'flower', title: 'Logo', note: 'On screen for the whole video' },
     ],
   },
   music: {
@@ -79,7 +66,7 @@ export function SoonBench({ step }: { step: StepView }) {
             <div className="ve-chips">{soon.picks.map(p => <button key={p} className="ve-chip" disabled>{p}</button>)}</div>
           </div>
         )}
-        <p className="ve-hs ve-soon-line"><Icon name="clock" size={14} />This step is not switched on yet. Cut, Captions, Export and Approval work today.</p>
+        <p className="ve-hs ve-soon-line"><Icon name="clock" size={14} />This step is not switched on yet. Cut, Colour, Graphics, Captions, Export and Approval work today.</p>
       </div>
     </div>
   );

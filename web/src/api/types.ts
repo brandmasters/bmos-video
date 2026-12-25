@@ -1,4 +1,4 @@
-import type { Job, Project, ProjectStatus, SavedLook, StepState, Workflow } from '@bmv/shared';
+import type { Brand, Job, Project, ProjectStatus, SavedLook, StepState, Workflow } from '@bmv/shared';
 
 /** One row of `GET /api/projects`. */
 export interface ProjectSummary {
@@ -13,7 +13,8 @@ export interface ProjectSummary {
 }
 
 export interface Health { ok: boolean; version: string; ffmpeg: boolean | string; engine: string }
-export interface Library { workflows: Workflow[]; looks: SavedLook[] }
+/** `brand` is the team's brand kit (the logo, as a data URL). Older servers leave it out. */
+export interface Library { workflows: Workflow[]; looks: SavedLook[]; brand?: Brand }
 export interface Created { project: Project; job?: Job }
 
 export interface Upload {

@@ -1,4 +1,4 @@
-import { projectDurations, STEP_KEYS, STEP_NAMES, type Job, type Project, type StepKey } from '@bmv/shared';
+import { findLook, projectDurations, STEP_KEYS, STEP_NAMES, type Job, type Project, type SavedLook, type StepKey } from '@bmv/shared';
 import { CAPTION_STYLES } from './captionStyles';
 import { removedShort } from './words';
 
@@ -17,19 +17,29 @@ export interface StepView {
 }
 
 /** Steps that work in this stage. The others open a bench that says what is coming. */
-export const BUILT: ReadonlySet<StepKey> = new Set<StepKey>(['cut', 'captions', 'export', 'approval']);
+export const BUILT: ReadonlySet<StepKey> = new Set<StepKey>(['cut', 'colour', 'graphics', 'captions', 'export', 'approval']);
 
 const MEANING: Record<RailState, string> = {
   done: 'done', you: 'changed by you', needs: 'needs you', review: 'worth a look', work: 'in progress', wait: 'waiting',
 };
 
-function view(p: Project, key: StepKey, exportJob: Job | undefined): Pick<StepView, 'state' | 'summary' | 'off'> {
+function view(p: Project, key: StepKey, exportJob: Job | undefined, looks: SavedLook[]): Pick<StepView, 'state' | 'summary' | 'off'> {
   const changed = p.steps.find(s => s.key === key)?.status === 'changed';
   switch (key) {
     case 'cut': {
       const removed = Math.round(projectDurations(p).removed);
       if (!p.cuts.length) return { state: 'wait', summary: 'Nothing cut', off: false };
       return { state: changed || p.cuts.some(c => c.by === 'you') ? 'you' : 'done', summary: `${removedShort(removed)} removed`, off: false };
+    }
+    case 'colour': {
+      const look = findLook(p.look.lookId, looks);
+      if (!look && !p.look.correct) return { state: 'wait', summary: 'No look yet', off: false };
+      return { state: changed ? 'you' : 'done', summary: look?.name ?? 'Corrected', off: false };
+    }
+    case 'graphics': {
+      const n = new Set(p.graphics.map(g => g.kind)).size;
+      if (!n) return { state: 'wait', summary: 'None', off: false };
+      return { state: changed ? 'you' : 'done', summary: `${n} added`, off: false };
     }
     case 'captions':
       if (!p.captions.on) return { state: 'wait', summary: 'Off', off: true };
@@ -46,9 +56,9 @@ function view(p: Project, key: StepKey, exportJob: Job | undefined): Pick<StepVi
   }
 }
 
-export function stepViews(p: Project, exportJob?: Job): StepView[] {
+export function stepViews(p: Project, exportJob?: Job, looks: SavedLook[] = []): StepView[] {
   return STEP_KEYS.map((key, i) => {
-    const v = view(p, key, exportJob);
+    const v = view(p, key, exportJob, looks);
     return { key, number: i + 1, name: STEP_NAMES[key], meaning: MEANING[v.state], ...v };
   });
 }

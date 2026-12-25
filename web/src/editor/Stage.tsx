@@ -3,7 +3,10 @@ import { clock, projectDurations, sourceToOut, type Project, type StepKey } from
 import { api } from '../api';
 import { Icon } from '../components/Icon';
 import { player, usePlaying, useTime } from '../player/player';
+import { LookLayer } from '../look/LookLayer';
+import { useEditor } from '../state/editor';
 import { CaptionOverlay } from './CaptionOverlay';
+import { GraphicsOverlay } from './GraphicsOverlay';
 
 function Counter({ project }: { project: Project }) {
   const { source, out } = projectDurations(project);
@@ -17,6 +20,8 @@ export function Stage({ project, step }: { project: Project; step: StepKey }) {
   const playing = usePlaying();
   const media = project.media!;
   const { source, removed } = projectDurations(project);
+  // While the before-and-after line is up, captions and graphics step aside so the two halves can be compared.
+  const comparing = useEditor(s => s.compare) && step === 'colour';
 
   useEffect(() => player.attach(video.current!), []);
   useEffect(() => player.setCuts(project.cuts, source), [project.cuts, source]);
@@ -26,7 +31,9 @@ export function Stage({ project, step }: { project: Project; step: StepKey }) {
       <div className="ve-frame-w">
         <div className="ve-frame" style={{ '--ar': media.width / media.height } as CSSProperties}>
           <video ref={video} className="ve-video" src={api.mediaUrl(media.proxy)} playsInline preload="auto" onClick={() => player.toggle()} />
-          {project.captions.on && <CaptionOverlay captions={project.captions} words={project.transcript?.words ?? []} step={step} />}
+          <LookLayer project={project} video={video} comparing={comparing} />
+          {!comparing && project.captions.on && <CaptionOverlay captions={project.captions} words={project.transcript?.words ?? []} step={step} />}
+          {!comparing && <GraphicsOverlay project={project} step={step} />}
         </div>
       </div>
       <div className="ve-ctl">

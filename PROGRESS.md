@@ -1,8 +1,8 @@
 # Progress
 
-**Build: 27% done, 73% pending**
+**Build: 32% done, 68% pending**
 
-Updated 25 Dec 2026, 2:34 pm India time.
+Updated 25 Dec 2026, 3:11 pm India time.
 
 ## Stage 1: the editor core (60%)
 
@@ -23,25 +23,25 @@ Updated 25 Dec 2026, 2:34 pm India time.
 | 1.13 Saving: autosave, reopen, delete | Built, to be checked |
 | 1.14 Stage 1 test: one video from upload to finished file | Being built |
 
-## Stage 2: the hands-on feel (0%)
+## Stage 2: the hands-on feel (16%)
 
 | Card | State |
 |---|---|
-| 2.1 Colour: one-click correct and the four looks | Not started |
-| 2.2 Colour: before and after, fine-tune, save as look | Not started |
-| 2.3 Graphics: intro card, name title, logo | Not started |
-| 2.4 Music track with lowering under speech | Not started |
-| 2.5 Sound effects | Not started |
+| 2.1 Colour: one-click correct and the four looks | Being built |
+| 2.2 Colour: before and after, fine-tune, save as look | Built, to be checked |
+| 2.3 Graphics: intro card, name title, logo | Being built |
+| 2.4 Music track with lowering under speech | Being built |
+| 2.5 Sound effects | Being built |
 | 2.6 Voice clean-up | Not started |
 | 2.7 Captions in other languages and mixed speech (needs a key) | Not started |
 | 2.8 Export per platform: wide, tall, square | Not started |
 | 2.9 Keyboard, polish and a full look-over against the design | Not started |
 
-## Stage 3: workflows (0%)
+## Stage 3: workflows (3%)
 
 | Card | State |
 |---|---|
-| 3.1 Workflow builder: ten steps, a choice in each | Not started |
+| 3.1 Workflow builder: ten steps, a choice in each | Being built |
 | 3.2 Workflow runner: a dropped video edits itself | Not started |
 | 3.3 Approval page: the video, what was done, yes or changes | Not started |
 | 3.4 Approval in Slack | Not started |

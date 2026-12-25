@@ -60,3 +60,16 @@ button.ve-clip--x:focus-visible{border-radius:3px;z-index:3}
 .ve-ph{pointer-events:none}
 .ve-ph:after{pointer-events:auto}
 .ve-tr--c{overflow:hidden}
+/* graphics track: intro and name title on the upper row, logo on the lower */
+.ve-gclip{top:0;bottom:23px;touch-action:none;transition:border-color .15s var(--ease)}
+.ve-gclip--low{top:23px;bottom:0}
+.ve-gclip span{pointer-events:none}
+.ve-gclip.is-in span{overflow:hidden;text-overflow:ellipsis}
+.ve-gclip.is-sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.ve-gclip:focus-visible{z-index:3}
+.ve-gedge{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;touch-action:none}
+.ve-gedge--l{left:-2px}.ve-gedge--r{right:-2px}
+.ve-gedge:after{content:"";position:absolute;top:3px;bottom:3px;left:2px;width:4px;border-radius:2px;background:var(--mint-ink);opacity:0;transition:opacity .15s var(--ease)}
+.ve-gclip:hover .ve-gedge:after,.ve-gclip.is-drag .ve-gedge:after{opacity:.55}
+.ve-gedge:hover:after{opacity:1!important}
+.ve-snapline--g{top:-96px}

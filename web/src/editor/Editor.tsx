@@ -3,11 +3,14 @@ import type { Project, StepKey } from '@bmv/shared';
 import { BUILT, stepViews, type StepView } from '../lib/steps';
 import { closeProject, openProject, reopenProject, useEditor } from '../state/editor';
 import { useJob, useJobs } from '../state/jobs';
+import { useLibrary } from '../state/library';
 import { go } from '../state/router';
 import { ApprovalBench } from './benches/ApprovalBench';
 import { CaptionsBench } from './benches/CaptionsBench';
+import { ColourBench } from './benches/ColourBench';
 import { CutBench } from './benches/CutBench';
 import { ExportBench } from './benches/ExportBench';
+import { GraphicsBench } from './benches/GraphicsBench';
 import { SoonBench } from './benches/SoonBench';
 import { Stage } from './Stage';
 import { StepRail } from './StepRail';
@@ -17,6 +20,8 @@ import { useShortcuts } from './useShortcuts';
 function Bench({ project, step }: { project: Project; step: StepView }) {
   if (!BUILT.has(step.key)) return <SoonBench step={step} />;
   switch (step.key) {
+    case 'colour': return <ColourBench project={project} step={step} />;
+    case 'graphics': return <GraphicsBench project={project} step={step} />;
     case 'captions': return <CaptionsBench project={project} step={step} />;
     case 'export': return <ExportBench project={project} step={step} />;
     case 'approval': return <ApprovalBench project={project} step={step} />;
@@ -27,7 +32,8 @@ function Bench({ project, step }: { project: Project; step: StepView }) {
 function Workspace({ project, step }: { project: Project; step: StepKey }) {
   useShortcuts();
   const exportJob = useJob(project.id, 'export');
-  const steps = stepViews(project, exportJob);
+  const looks = useLibrary(s => s.looks);
+  const steps = stepViews(project, exportJob, looks);
   const current = steps.find(s => s.key === step)!;
   return (
     <>
@@ -36,7 +42,7 @@ function Workspace({ project, step }: { project: Project; step: StepKey }) {
         <section className="ve-bench" aria-label={`${current.name} bench`}><Bench project={project} step={current} /></section>
         <Stage project={project} step={step} />
       </div>
-      <Timeline project={project} />
+      <Timeline project={project} step={step} />
     </>
   );
 }

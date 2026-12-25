@@ -24,6 +24,7 @@ class Player {
     video.currentTime = this.t;
     const ended = () => this.finish();
     video.addEventListener('ended', ended);
+    this.emit();
     const frame = () => { this.raf = requestAnimationFrame(frame); this.tick(); };
     this.raf = requestAnimationFrame(frame);
     return () => {
@@ -34,6 +35,9 @@ class Player {
       this.video = null;
     };
   }
+
+  /** The video element on the stage, when there is one. The look and the look thumbnails read their frames from it. */
+  get element(): HTMLVideoElement | null { return this.video; }
 
   /** New project or new cuts. The playhead stays where it is. */
   setCuts(cuts: Cut[], duration: number): void {

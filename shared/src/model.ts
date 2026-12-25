@@ -155,6 +155,33 @@ export interface Look {
   warmth: number;
   contrast: number;
   saturation: number;
+  /** The numbers "Correct the footage" measured for this video. Used only while `correct` is true. See `look.ts`. */
+  correction?: Correction;
+}
+
+/**
+ * One-click correction, measured once per video (`measureCorrection` in `look.ts`) and kept here,
+ * so the preview and the export apply the very same numbers.
+ */
+export interface Correction {
+  /** Input level that becomes black, 0..1. */
+  black: number;
+  /** Input level that becomes white, 0..1. */
+  white: number;
+  /** Midtone lift: out = in ^ (1 / gamma). Above 1 is brighter. */
+  gamma: number;
+  /** White balance: each channel is multiplied by its gain before the levels. */
+  rGain: number;
+  gGain: number;
+  bGain: number;
+}
+
+/** The team's brand kit, kept in the library. */
+export interface Brand {
+  /** The logo as a data URL (PNG). Without one, the built-in flower is used. */
+  logo?: string;
+  name?: string;
+  colour?: string;
 }
 
 export interface SavedLook {

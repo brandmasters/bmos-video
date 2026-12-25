@@ -16,6 +16,8 @@ const engines = [['chromium', chromium], ['webkit', webkit]].filter(([name]) => 
 const server = await createServer({ root: join(here, '..'), logLevel: 'error', server: { port: 4899, strictPort: false, host: '127.0.0.1' } });
 await server.listen();
 const base = `http://127.0.0.1:${server.config.server.port}/?mock=1`;
+/** The shared rules, loaded as the app loads them, so the checks compare the screen with the same formulas. */
+const shared = await server.ssrLoadModule('@bmv/shared');
 
 function check(ok, what) {
   if (!ok) throw new Error(`Check failed: ${what}`);
@@ -240,6 +242,293 @@ async function run(name, engine) {
   check(scrubbed > 0.5, 'clicking the ruler moves the playhead');
   while (await page.getByRole('button', { name: 'Zoom out' }).isEnabled()) await page.getByRole('button', { name: 'Zoom out' }).click();
 
+  // ---- Colour ----
+  await step(page, 'colour');
+  await page.waitForFunction(() => window.__bmvLook && document.querySelector('.ve-lookc[data-on]'));
+  check(await page.evaluate(() => window.__bmvLook.mode) === 'webgl', 'the look is drawn on a WebGL canvas over the video');
+  check((await page.locator('.ve-bh .ve-h').textContent()) === 'Corrected, then Warm studio', 'the sample opens corrected, with Warm studio');
+  check((await page.locator('.ve-step[data-step="colour"] i').textContent()) === 'Warm studio' && await page.locator('.ve-step[data-step="colour"]').getAttribute('data-state') === 'done', 'the step rail says "Warm studio", done');
+  await page.waitForFunction(() => {
+    const list = JSON.parse(localStorage.getItem('bmv:mock:projects') ?? '[]');
+    const unsaved = Object.keys(localStorage).filter(k => k.startsWith('bmv:unsaved:')).map(k => JSON.parse(localStorage.getItem(k)));
+    return !!(unsaved[0] ?? list[0])?.look.correction;
+  }, null, { timeout: 15000 });
+  const fix = (await doc(page)).look.correction;
+  const L = shared.CORRECTION_LIMITS;
+  check(fix.black >= L.black[0] && fix.black <= L.black[1] && fix.white >= L.white[0] && fix.white <= L.white[1] && fix.gamma >= L.gamma[0] && fix.gamma <= L.gamma[1]
+    && [fix.rGain, fix.gGain, fix.bGain].every(g => g >= L.gain[0] && g <= L.gain[1]), `"Correct the footage" measured this video and kept safe numbers in the document (${JSON.stringify(fix)})`);
+  check(!/black|gamma|gain|white point|histogram/i.test(await page.locator('.ve-bench').innerText()), 'nothing technical is shown about the correction');
+  await page.waitForTimeout(700);
+  await shot('13a-colour');
+
+  const SPOT = [0.93, 0.62];
+  const drawnAt = (x = SPOT[0], y = SPOT[1]) => page.evaluate(([px, py]) => window.__bmvLook.read(px, py), [x, y]);
+  /** The same place on the untouched video frame. */
+  const rawAt = (x = SPOT[0], y = SPOT[1]) => page.evaluate(([px, py]) => {
+    const v = document.querySelector('video');
+    const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(v, 0, 0);
+    return [...ctx.getImageData(Math.floor(px * c.width), Math.floor(py * c.height), 1, 1).data].slice(0, 3);
+  }, [x, y]);
+  const close = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by);
+  const formula = (raw, d, looks) => shared.gradePixel(raw.map(v => v / 255), shared.resolveLook(d.look, looks)).map(v => Math.round(v * 255));
+  const library = () => page.evaluate(() => JSON.parse(localStorage.getItem('bmv:mock:library') ?? '{"looks":[]}'));
+  const warmthOf = c => c[0] - c[2];
+
+  let raw = await rawAt();
+  let drawn = await drawnAt();
+  check(close(drawn, formula(raw, await doc(page), []), 3), `the canvas shows what the shared formula says (video ${raw}, drawn ${drawn}, formula ${formula(raw, await doc(page), [])})`);
+  check(close(await drawnAt(0.1, 0.62), await rawAt(0.1, 0.62), 3), 'left of the before-and-after line the video is untouched');
+  const warm = warmthOf(drawn);
+
+  // Looks: cooler and warmer, measured on the canvas.
+  await page.locator('.ve-look', { hasText: 'Cool boardroom' }).click();
+  check((await doc(page)).look.lookId === 'cool-boardroom', 'clicking a look keeps it in the document');
+  const cool = warmthOf(await drawnAt());
+  await shot('13b-colour-cool');
+  await page.locator('.ve-look', { hasText: 'Cool boardroom' }).click();
+  check((await doc(page)).look.lookId === 'none' && (await page.locator('.ve-bh .ve-h').textContent()) === 'Corrected, no look yet', 'clicking the chosen look again takes it off');
+  const plain = warmthOf(await drawnAt());
+  await page.locator('.ve-look', { hasText: 'Warm studio' }).click();
+  check(warm > plain + 8 && plain > cool + 8, `Warm studio is redder and less blue than no look, Cool boardroom the other way (red minus blue: warm ${warm}, none ${plain}, cool ${cool})`);
+  check(await page.locator('.ve-step[data-step="colour"]').getAttribute('data-state') === 'you', 'the step rail marks Colour as changed by you');
+
+  // The small pictures on the cards are this video's frame through each look.
+  const cards = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.ve-look')].map(b => {
+    const c = b.querySelector('canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let r = 0, bl = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; bl += d[i + 2]; }
+    return [b.dataset.look, (r - bl) / (d.length / 4)];
+  })));
+  check(Object.keys(cards).length === 5 && cards['warm-studio'] > cards['clean-daylight'] + 4 && cards['clean-daylight'] > cards['cool-boardroom'] + 4, 'each look card shows this video’s frame with that look (four built in, one saved by the team)');
+
+  // Before and after: drag the line, move it with the keys, switch it off.
+  const frameBox = await page.locator('.ve-frame').boundingBox();
+  check(close(await drawnAt(0.5, 0.62), formula(await rawAt(0.5, 0.62), await doc(page), []), 3), 'right of the line the look is on');
+  const handle = await page.locator('.ve-split').boundingBox();
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(frameBox.x + frameBox.width * 0.5, handle.y + handle.height / 2, { steps: 4 });
+  await page.mouse.move(frameBox.x + frameBox.width * 0.7, handle.y + handle.height / 2, { steps: 4 });
+  await page.mouse.up();
+  check(await page.locator('.ve-split').getAttribute('aria-valuenow') === '70', 'the before-and-after line follows the pointer');
+  check(close(await drawnAt(0.5, 0.62), await rawAt(0.5, 0.62), 3), 'the part the line passed over is now "before"');
+  await shot('13c-colour-compare');
+  await page.locator('.ve-split').focus();
+  await page.keyboard.press('ArrowLeft');
+  check(await page.locator('.ve-split').getAttribute('aria-valuenow') === '65', 'arrow keys move the line');
+  check(await page.locator('.ve-frame .ve-cap').count() === 0 && await page.locator('.ve-frame .ve-g').count() === 0, 'captions and graphics step aside while comparing');
+  await page.getByRole('switch', { name: 'Before and after' }).click();
+  check(await page.locator('.ve-split').count() === 0 && await page.locator('.ve-frame .ve-g').count() === 3, 'switching "Before and after" off takes the line away and brings the graphics back');
+  check(close(await drawnAt(0.1, 0.62), formula(await rawAt(0.1, 0.62), await doc(page), []), 3), 'with the line off the whole frame has the look');
+
+  // Fine-tune: one drag of a slider is one step of history.
+  const untuned = warmthOf(await drawnAt());
+  await page.getByLabel('Warmth').focus();
+  for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight');
+  check(Math.abs((await doc(page)).look.warmth - 0.2) < 0.001 && warmthOf(await drawnAt()) > untuned + 5, 'the Warmth slider warms the picture');
+  await page.getByLabel('Strength').focus();
+  for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft');
+  check(Math.abs((await doc(page)).look.strength - 0.9) < 0.001, 'the Strength slider turns the look down');
+  await page.locator('.ve-bh').click();
+  await page.keyboard.press(`${mod}+z`);
+  await page.keyboard.press(`${mod}+z`);
+  let lookNow = (await doc(page)).look;
+  check(lookNow.warmth === 0 && lookNow.strength === 1 && lookNow.lookId === 'warm-studio', 'one Undo per slider puts each back');
+  await page.keyboard.press(`${mod}+Shift+z`);
+  await page.getByRole('switch', { name: 'Correct the footage' }).click();
+  lookNow = (await doc(page)).look;
+  check(lookNow.correct === false && close(await drawnAt(), formula(await rawAt(), await doc(page), []), 3) && (await page.locator('.ve-bh .ve-h').textContent()) === 'Warm studio', 'the correction switches off, on the video and in the title');
+  await page.getByRole('switch', { name: 'Correct the footage' }).click();
+
+  // Save as look, rename it, remove it.
+  await page.getByRole('button', { name: 'Save as look' }).click();
+  check((await page.locator('.ve-toast.is-on').textContent()).includes('Give the look a name first'), 'a look needs a name before it is saved');
+  await page.getByLabel('Name this look').fill('Evening warm');
+  await page.getByRole('button', { name: 'Save as look' }).click();
+  let lib = await library();
+  const mine = lib.looks.find(l => l.name === 'Evening warm');
+  lookNow = (await doc(page)).look;
+  check(mine && Math.abs(mine.warmth - 0.45) < 0.001 && mine.by === 'you' && lookNow.lookId === mine.id && lookNow.warmth === 0, '"Save as look" keeps the look in the library, with the fine-tune folded in, and chooses it');
+  check(await page.locator('.ve-look', { hasText: 'Evening warm' }).getAttribute('aria-pressed') === 'true' && (await page.locator('.ve-look', { hasText: 'Evening warm' }).innerText()).includes('By you'), 'the saved look joins the row, marked "By you"');
+  check((await page.locator('.ve-step[data-step="colour"] i').textContent()) === 'Evening warm', 'the step rail names the saved look');
+  check(close(await drawnAt(), formula(await rawAt(), await doc(page), lib.looks), 3), 'the saved look is drawn by the same formula');
+  await page.waitForTimeout(400);
+  await shot('13d-colour-saved-look');
+  await page.getByLabel('Look name').fill('Evening');
+  await page.getByLabel('Look name').press('Enter');
+  check((await library()).looks.some(l => l.id === mine.id && l.name === 'Evening') && await page.locator('.ve-look', { hasText: /^Evening/ }).count() === 1, 'a saved look can be renamed');
+  await page.locator('.ve-toast button', { hasText: 'Undo' }).click();
+  check((await library()).looks.some(l => l.name === 'Evening warm'), 'renaming can be undone');
+  await page.getByRole('button', { name: 'Remove look' }).click();
+  check(!(await library()).looks.some(l => l.id === mine.id) && await page.locator('.ve-look').count() === 5 && (await page.locator('.ve-bh .ve-h').textContent()) === 'Corrected, no look yet', 'a saved look can be removed');
+  await page.locator('.ve-toast button', { hasText: 'Undo' }).click();
+  check((await library()).looks.some(l => l.id === mine.id) && await page.locator('.ve-look').count() === 6, 'removing a look can be undone');
+
+  // Smooth while it plays: one draw for each new frame of the video.
+  await page.getByRole('switch', { name: 'Before and after' }).click();
+  const rate = await page.evaluate(async () => {
+    const v = document.querySelector('video');
+    let shown = 0, live = true;
+    const count = () => { shown += 1; if (live) v.requestVideoFrameCallback(count); };
+    document.querySelector('.ve-play').click();
+    await new Promise(r => setTimeout(r, 400));
+    v.requestVideoFrameCallback(count);
+    const t0 = v.currentTime, n0 = window.__bmvLook.drawn();
+    await new Promise(r => setTimeout(r, 2000));
+    live = false;
+    const out = { seconds: v.currentTime - t0, shown, draws: window.__bmvLook.drawn() - n0, ms: window.__bmvLook.lastDrawMs(), relayed: window.__bmvLook.relayed() };
+    document.querySelector('.ve-play').click();
+    return out;
+  });
+  // The playhead jumps over cuts while it plays, so the count is against the frames the browser really showed.
+  check(rate.shown >= 8 && rate.draws >= rate.shown - 1, `while playing, the look is drawn once for every video frame the browser shows (${rate.draws} draws for ${rate.shown} frames in ${rate.seconds.toFixed(2)}s of video, ${rate.ms.toFixed(1)} ms a draw${rate.relayed ? ', through the 2D relay' : ''})`);
+  await page.getByRole('switch', { name: 'Before and after' }).click();
+
+  if (name === 'chromium') {
+    // A browser without WebGL: CSS filters on the video, and the plain frame over its left part for "Before".
+    await saved(page);
+    await page.evaluate(() => localStorage.setItem('bmv:nogl', '1'));
+    await page.reload();
+    await page.waitForFunction(() => window.__bmvLook?.mode === 'css' && document.querySelector('video')?.readyState >= 2);
+    check(await page.evaluate(() => /saturate|contrast|sepia/.test(document.querySelector('video').style.filter)) && await page.locator('.ve-lookc[data-on]').count() === 1 && await page.locator('.ve-split').count() === 1, 'without WebGL the look falls back to CSS filters, and before-and-after still works');
+    await page.waitForTimeout(700);
+    await shot('13e-colour-no-webgl');
+    await page.evaluate(() => localStorage.removeItem('bmv:nogl'));
+    await page.reload();
+    await page.waitForFunction(() => window.__bmvLook?.mode === 'webgl' && document.querySelector('.ve-lookc[data-on]'));
+  }
+
+  // ---- Graphics ----
+  await step(page, 'graphics');
+  check((await page.locator('.ve-bh .ve-h').textContent()) === '3 graphics added' && (await page.locator('.ve-step[data-step="graphics"] i').textContent()) === '3 added', 'the sample opens with the brand intro, name title and logo');
+  const graphic = async kind => (await doc(page)).graphics.find(g => g.kind === kind);
+  const onVideo = kind => page.locator(`.ve-frame .ve-g--${kind}[data-on="true"]`).count();
+  const seekSource = async t => {
+    const d = await doc(page);
+    const r = await page.locator('.ve-ruler').boundingBox();
+    const w = await page.locator('.ve-tlin').evaluate(el => el.getBoundingClientRect().width);
+    await page.mouse.click(r.x + (t / d.media.duration) * w, r.y + 10);
+    await page.waitForFunction(at => Math.abs(document.querySelector('video').currentTime - at) < 0.2 && !document.querySelector('video').seeking, t);
+  };
+  const outNow = async () => { const d = await doc(page); return shared.sourceToOut(await page.evaluate(() => document.querySelector('video').currentTime), d.cuts, d.media.duration); };
+
+  await page.getByRole('switch', { name: 'Name title' }).click();
+  check(!(await graphic('title')) && (await page.locator('.ve-bh .ve-h').textContent()) === '2 graphics added' && await page.locator('.ve-gclip[data-kind="title"]').count() === 0, 'switching the name title off takes it out of the document and off the track');
+  await page.getByRole('switch', { name: 'Name title' }).click();
+  let title = await graphic('title');
+  check(title.startOut === 4 && title.endOut === 9 && title.text === 'Emma Clarke' && title.sub === 'CEO', 'switched on again it has its defaults: 4 to 9 seconds, the speaker’s name and role');
+  let tOut = await outNow();
+  check(tOut >= 4 && tOut < 9 && await onVideo('title') === 1, `the playhead goes to the name title and it is on the video (${tOut.toFixed(2)}s of the finished cut)`);
+  check((await page.locator('.ve-g--title').innerText()).replace(/\s+/g, ' ') === 'Emma Clarke CEO', 'the name title shows the name, and the role under it');
+  const titleSize = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.ve-g--title')).fontSize) / document.querySelector('.ve-frame').clientWidth);
+  check(Math.abs(titleSize - 0.029) < 0.002, 'graphics are sized from the video frame, so they scale with the preview');
+  await page.waitForTimeout(400);
+  await shot('13f-graphics');
+
+  // The right time, on the finished cut.
+  const moments = { on: 0, off: 0 };
+  for (const t of [1.2, 3.4, 9, 14, 22]) {
+    await seekSource(t);
+    await page.waitForTimeout(80);
+    const d = await doc(page);
+    tOut = await outNow();
+    const expected = shared.graphicOn(d.graphics.find(g => g.kind === 'title'), tOut, shared.projectDurations(d).out);
+    if ((await onVideo('title') === 1) !== expected) throw new Error(`Check failed: at ${tOut.toFixed(2)}s of the finished cut the name title should be ${expected ? 'on' : 'off'}`);
+    moments[expected ? 'on' : 'off'] += 1;
+  }
+  check(moments.on >= 1 && moments.off >= 2, `the name title is on the video only between 4 and 9 seconds of the finished cut (${moments.on} moments on, ${moments.off} off)`);
+  await seekSource(1.2);
+  check(await onVideo('intro') === 1 && (await page.locator('.ve-g--intro b').textContent()) === 'Why nobody replies to your posts', 'the brand intro covers the first 3 seconds, with the video’s title');
+  await page.waitForTimeout(450);
+  await shot('13g-graphics-intro');
+  await seekSource(22);
+  check(await onVideo('intro') === 0 && await onVideo('logo') === 1, 'after the intro only the logo stays on');
+
+  // Words, corner, your own logo.
+  await page.getByLabel('Name title text').fill('Priya Shah, Founder');
+  title = await graphic('title');
+  check(title.text === 'Priya Shah' && title.sub === 'Founder' && (await page.locator('.ve-gclip[data-kind="title"] span').textContent()) === 'Priya Shah, Founder', 'typing changes the name and the role, on the track too');
+  await page.locator('.ve-bh').click();
+  await page.keyboard.press(`${mod}+z`);
+  await page.waitForFunction(() => document.querySelector('[aria-label="Name title text"]').value === 'Emma Clarke, CEO', null, { timeout: 3000 }).catch(() => {});
+  check((await graphic('title')).text === 'Emma Clarke' && await page.getByLabel('Name title text').inputValue() === 'Emma Clarke, CEO', `one Undo puts the whole name back (${(await graphic('title')).text}, ${await page.getByLabel('Name title text').inputValue()})`);
+  await page.getByLabel('Intro title').fill('One post, one buyer');
+  check((await graphic('intro')).text === 'One post, one buyer', 'the intro’s title can be changed');
+  await page.getByRole('button', { name: 'Bottom left' }).click();
+  check((await graphic('logo')).position === 'bottom-left' && await page.locator('.ve-g--logo[data-pos="2"]').count() === 1, 'the logo moves to the corner that was picked');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAFklEQVR4nGP8z8Dwn4EIwESMolGFFAEAzxgCDvPxLzQAAAAASUVORK5CYII=', 'base64');
+  await page.getByLabel('Your logo file').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: png });
+  await page.waitForFunction(() => document.querySelector('.ve-g--logo img')?.src.startsWith('data:image/png'));
+  check(((await library()).brand?.logo ?? '').startsWith('data:image/png'), '"Use your logo" keeps the picture in the library and puts it on the video');
+  await page.waitForTimeout(350);
+  await shot('13h-graphics-own-logo');
+  await page.getByRole('button', { name: 'Use the flower' }).click();
+  check(!(await library()).brand?.logo && await page.locator('.ve-g--logo img[src="/kit/flower.svg"]').count() === 1, '"Use the flower" goes back to the built-in logo');
+
+  // The track: move, resize, snap, Undo.
+  const clip = page.locator('.ve-gclip[data-kind="title"]');
+  const dragClip = async (fromX, dx, pause) => {
+    const box = await clip.boundingBox();
+    const x = box.x + fromX(box), y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx / 2, y, { steps: 4 });
+    await page.mouse.move(x + dx, y, { steps: 4 });
+    if (pause) await pause();
+    await page.mouse.up();
+  };
+  const t0 = await graphic('title');
+  await dragClip(b => b.width / 2, 120, () => shot('13i-graphics-dragging'));
+  let t1 = await graphic('title');
+  check(t1.startOut > t0.startOut + 2 && Math.abs((t1.endOut - t1.startOut) - 5) < 0.01, `dragging the name title on the track moves it and keeps its length (${t0.startOut}s to ${t1.startOut}s)`);
+  check((await page.locator('.ve-toast.is-on').textContent()).startsWith('Name title now'), 'a toast says where it is now, with Undo');
+  check((await page.locator('.ve-opt[data-kind="title"] small').textContent()) === `${shared.clock(t1.startOut)} to ${shared.clock(t1.endOut)}`, 'the bench shows the new time');
+  await page.keyboard.press(`${mod}+z`);
+  check((await graphic('title')).startOut === t0.startOut, 'Undo puts it back');
+  await dragClip(b => b.width - 2, 60);
+  t1 = await graphic('title');
+  check(t1.startOut === t0.startOut && t1.endOut > t0.endOut + 1, 'dragging its end makes it longer');
+  await dragClip(b => 2, 40);
+  const t2 = await graphic('title');
+  check(t2.startOut > t1.startOut + 0.5 && t2.endOut === t1.endOut, 'dragging its start trims the start');
+  await page.keyboard.press(`${mod}+z`);
+  await page.keyboard.press(`${mod}+z`);
+  check((await graphic('title')).endOut === t0.endOut, 'each drag is one Undo');
+  // Snap: dropped near the playhead, the start lands on it.
+  await seekSource(16);
+  const head = await outNow();
+  const cb = await clip.boundingBox();
+  const headX = await page.locator('.ve-ph').evaluate(el => el.getBoundingClientRect().left + 7.5);
+  await dragClip(() => 30, headX - cb.x + 5);
+  check(Math.abs((await graphic('title')).startOut - head) < 0.02, 'with Snap on, a graphic dropped near the playhead lands on it');
+  await page.keyboard.press(`${mod}+z`);
+  await clip.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  check(Math.abs((await graphic('title')).startOut - (t0.startOut + 1)) < 0.001, 'arrow keys nudge the chosen graphic half a second');
+  await page.keyboard.press(`${mod}+z`);
+
+  // Choose a graphic from the track on another step, and on the video.
+  await step(page, 'cut');
+  await page.locator('.ve-gclip[data-kind="logo"]').click({ position: { x: 300, y: 8 } });
+  await page.locator('.ve-step.is-sel[data-step="graphics"]').waitFor();
+  check(await page.locator('.ve-opt[data-kind="logo"].is-sel').count() === 1 && await page.locator('.ve-gclip[data-kind="logo"].is-sel').count() === 1, 'clicking a graphic on the track opens the Graphics step with it chosen');
+  await page.getByRole('button', { name: 'Show' }).click();
+  check(await onVideo('intro') === 1 && await page.locator('.ve-opt[data-kind="intro"].is-sel').count() === 1, '"Show" moves the playhead onto the intro');
+  await clip.click();
+  await page.locator('.ve-frame .ve-g--logo').click();
+  check(await page.locator('.ve-opt[data-kind="logo"].is-sel').count() === 1 && await page.locator('.ve-frame .ve-g--logo.is-sel').count() === 1, 'clicking a graphic on the video chooses it');
+  check(await page.locator('.ve-step[data-step="graphics"]').getAttribute('data-state') === 'you', 'the step rail marks Graphics as changed by you');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  check(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.ve-g--title')).transitionDuration) < 0.001), 'with reduced motion the graphics do not ease in');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('.ve-g--title')).transitionDuration.startsWith('0.3s')), 'otherwise they ease in and out in 300 ms');
+  check(await noPageScroll(page), 'Colour and Graphics fit 1440x900 with no page scroll');
+
   // ---- Captions ----
   await step(page, 'captions');
   await page.locator('.ve-cap').waitFor();
@@ -262,7 +551,7 @@ async function run(name, engine) {
   await shot('13-captions-needs-key');
 
   // ---- The steps that come next, export, approval ----
-  for (const [i, key] of ['voice', 'colour', 'graphics', 'music', 'schedule', 'repurpose'].entries()) {
+  for (const [i, key] of ['voice', 'music', 'schedule', 'repurpose'].entries()) {
     await step(page, key);
     check(await page.locator('.ve-bh .ve-h').count() === 1 && await page.locator('.ve-who', { hasText: 'Coming in the next stage' }).count() === 1, `${key} opens a finished "coming" bench`);
     await shot(`14-${i + 1}-${key}`);
@@ -323,6 +612,14 @@ async function run(name, engine) {
   await page.waitForTimeout(300);
   check(await noPageScroll(page), 'the editor fits 1280x800 with no page scroll');
   await shot('20-cut-1280');
+  await step(page, 'colour');
+  await page.waitForTimeout(400);
+  check(await noPageScroll(page) && await page.evaluate(() => { const b = document.querySelector('.ve-bb'); return b.scrollWidth <= b.clientWidth; }), 'Colour fits 1280x800');
+  await shot('20a-colour-1280');
+  await step(page, 'graphics');
+  await page.waitForTimeout(400);
+  check(await noPageScroll(page) && await page.evaluate(() => [...document.querySelectorAll('.ve-opt--g')].every(r => r.scrollWidth <= r.clientWidth)), 'Graphics fits 1280x800, nothing pushed out of its row');
+  await shot('20b-graphics-1280');
   await page.locator('.ve-nav button', { hasText: 'Workflows' }).click();
   await page.locator('.ve-t1').waitFor();
   await shot('21-workflows-1280');

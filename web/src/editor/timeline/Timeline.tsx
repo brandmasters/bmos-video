@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { clock, projectDurations, type Project } from '@bmv/shared';
+import { clock, projectDurations, type Project, type StepKey } from '@bmv/shared';
 import { Icon } from '../../components/Icon';
 import { Pill, Switch } from '../../components/parts';
 import { player } from '../../player/player';
 import { redoEdit, setZoom, toggleSnap, undoEdit, useEditor } from '../../state/editor';
 import { cutSelection, selectionState, splitAtPlayhead } from '../actions';
 import type { View } from './geometry';
+import { GraphicsTrack } from './GraphicsTrack';
 import { CaptionTrack, QuietTrack, Ruler } from './tracks';
 import { VideoTrack } from './VideoTrack';
 
@@ -40,7 +41,7 @@ function Bar({ project, zoom, maxZoom, onZoom }: { project: Project; zoom: numbe
 }
 
 /** The timeline along the bottom: ruler, playhead and five tracks. Only what is in view is drawn. */
-export function Timeline({ project }: { project: Project }) {
+export function Timeline({ project, step }: { project: Project; step: StepKey }) {
   const duration = project.media!.duration;
   const zoom = useEditor(s => s.zoom);
   const snap = useEditor(s => s.snap);
@@ -161,7 +162,7 @@ export function Timeline({ project }: { project: Project }) {
             <Ruler view={view} />
             {box.w > 0 && <VideoTrack project={project} view={view} snap={snap} timeAt={timeAt} />}
             <CaptionTrack lines={project.captions.lines} view={view} on={project.captions.on} />
-            <QuietTrack height={44} note="Brand intro, name title and logo come with the next stage" />
+            <GraphicsTrack project={project} view={view} snap={snap} onGraphicsStep={step === 'graphics'} timeAt={timeAt} />
             <QuietTrack height={28} note="Music comes with the next stage" />
             <QuietTrack height={22} note="Sound effects come with the next stage" />
             <div
